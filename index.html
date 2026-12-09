@@ -96,6 +96,7 @@ main{max-width:1180px;margin:0 auto;padding:16px max(4vw,12px) 40px}
     <button role="tab" data-tab="kasir" aria-selected="true">Kasir</button>
     <button role="tab" data-tab="booking" aria-selected="false">Booking</button>
     <button role="tab" data-tab="tutup" aria-selected="false">Tutup Kasir</button>
+    <button role="tab" data-tab="keluar" aria-selected="false">Pengeluaran</button>
     <button role="tab" data-tab="laporan" aria-selected="false" data-admin hidden>Laporan</button>
     <button role="tab" data-tab="atur" aria-selected="false" data-admin hidden>Atur</button>
     <button role="tab" data-tab="akun" aria-selected="false" data-admin hidden>Akun</button>
@@ -205,6 +206,7 @@ main{max-width:1180px;margin:0 auto;padding:16px max(4vw,12px) 40px}
         <label>Modal awal di laci (Rp)<input id="cModal" inputmode="numeric" placeholder="0"></label>
         <label style="margin-top:10px">Uang tunai yang dihitung sekarang (Rp)<input id="cFisik" inputmode="numeric" placeholder="0"></label>
         <div class="sumr" style="margin-top:10px"><span>Seharusnya di laci</span><b id="cHarus">Rp0</b></div>
+        <p class="note" id="cHarusN" style="margin:2px 0 0"></p>
         <div class="sumr"><span>Selisih</span><span class="selisih" id="cSel">Rp0</span></div>
         <label style="margin-top:10px">Catatan<input id="cCat" placeholder="Misal: kurang Rp5.000 untuk beli air" autocomplete="off"></label>
         <button class="btn pri big" id="cSimpan" style="margin-top:12px">Tutup kasir hari ini</button>
@@ -236,6 +238,29 @@ td.n,th.n{text-align:right;white-space:nowrap}
 td .del{border:1px solid var(--line);background:none;border-radius:8px;min-height:32px;padding:2px 8px;font-size:12px;color:var(--red);cursor:pointer}
 .ok{color:var(--gd);font-weight:800}.no{color:var(--amb);font-weight:700}
 </style>
+<style>
+.kchips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.kchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;min-height:40px;cursor:pointer}
+.kchips button[aria-pressed="true"]{background:var(--g);color:#fff;border-color:var(--g)}
+.kpi.keluar b{color:var(--red)}
+</style>
+<section id="t-keluar" class="tab" hidden>
+  <div class="hrow"><div class="daynav"><button id="xPrev" aria-label="Hari sebelumnya">‹</button><input type="date" id="xDate" aria-label="Tanggal pengeluaran"><button id="xNext" aria-label="Hari berikutnya">›</button></div><span class="note" id="xInfo"></span></div>
+  <div class="tgrid">
+    <div class="card">
+      <h2>Catat pengeluaran</h2>
+      <p class="note">Contoh: isi galon, beli minyak urut, token listrik. Uang yang diambil dari laci otomatis dikurangi saat tutup kasir.</p>
+      <div class="kchips" id="xKat"></div>
+      <label>Keterangan<input id="xKet" placeholder="Misal: isi galon 2" autocomplete="off"></label>
+      <label style="margin-top:10px">Jumlah (Rp)<input id="xJml" inputmode="numeric" placeholder="0"></label>
+      <div style="margin-top:10px"><span class="note">Uangnya dari mana?</span><div class="kchips" id="xSrc"></div></div>
+      <button class="btn pri big" id="xSimpan" style="margin-top:6px">Simpan pengeluaran</button>
+      <p class="err" id="xErr"></p>
+    </div>
+    <div class="card"><h2>Pengeluaran hari ini</h2><div class="list" id="xList"><p class="empty">Memuat…</p></div><div id="xTot"></div></div>
+  </div>
+</section>
+
 <section id="t-laporan" class="tab" hidden>
   <div class="hrow"><div class="chips" id="rPer"></div><div class="chips"><input type="month" id="rMon" aria-label="Bulan" style="width:auto" hidden><select id="rCab" style="width:auto" aria-label="Cabang laporan"><option>Semua cabang</option><option>Barabai</option><option>Tanjung</option></select></div></div>
   <p class="note" id="rInfo"></p>
@@ -245,6 +270,7 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
     <label style="max-width:260px;margin:10px 0">Bagian terapis (% dari harga layanan)<input id="bhPct" inputmode="decimal" placeholder="Misal: 40"></label>
     <div class="scroll"><table id="rBagi"></table></div>
     <p class="note">Dihitung dari harga layanan (produk tidak ikut, sebelum diskon). Persen tersimpan di HP ini.</p></div>
+  <div class="card" style="margin-bottom:16px"><div class="hrow"><h3 style="margin:0">Pengeluaran</h3><button class="btn" id="dlKel">Unduh pengeluaran (Excel/CSV)</button></div><div id="rKel" style="margin-top:8px"></div></div>
   <div class="grid2">
     <div class="card"><h3>Uang masuk per metode bayar</h3><div id="rMet"></div></div>
     <div class="card"><h3>Per cabang</h3><div id="rCabBars"></div></div>
@@ -347,7 +373,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.9";
+const VERSION="1.0.10";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -369,7 +395,7 @@ const toMin=j=>{const[h,m]=(j||'0:0').split(':').map(Number);return h*60+m};
 const waNum=h=>{let s=String(h||'').replace(/[^\d]/g,'');if(s.startsWith('0'))s='62'+s.slice(1);return s.length>=9?s:''};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const METODE=['Tunai','QRIS','Transfer','Debit'];
-const S={db:null,me:'',meDoc:null,dev:false,admin:false,cabang:'Barabai',lockCab:'',layanan:[],produk:[],terapis:[],trx:[],booking:[],tutup:[],users:[],lic:null,cart:[],jenis:'layanan',metode:'Tunai',bookingId:null,period:'bulan',rCab:'Semua cabang',rMon:today().slice(0,7),bDate:today(),cDate:today(),range:{},ok:{},unsub:[]};
+const S={keluar:[],kDate:today(),kKat:'Galon / air minum',kSrc:'Tunai dari laci',db:null,me:'',meDoc:null,dev:false,admin:false,cabang:'Barabai',lockCab:'',layanan:[],produk:[],terapis:[],trx:[],booking:[],tutup:[],users:[],lic:null,cart:[],jenis:'layanan',metode:'Tunai',bookingId:null,period:'bulan',rCab:'Semua cabang',rMon:today().slice(0,7),bDate:today(),cDate:today(),range:{},ok:{},unsub:[]};
 try{const c=localStorage.getItem('ks_cabang');if(c)S.cabang=c}catch(e){}
 $('#cab').value=S.cabang;$('#bDate').value=S.bDate;$('#cDate').value=S.cDate;$('#rMon').value=S.rMon;
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)};
@@ -404,7 +430,7 @@ onAuthStateChanged(auth,async u=>{
 
 /* ---------- tabs & peran ---------- */
 $$('nav button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
-function show(t){$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));$$('.tab').forEach(s=>s.hidden=s.id!=='t-'+t);if(t==='laporan')renderLap();if(t==='tutup')renderTutup();if(t==='akun')renderAkun();if(t==='dev')renderDev();window.scrollTo(0,0)}
+function show(t){$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));$$('.tab').forEach(s=>s.hidden=s.id!=='t-'+t);if(t==='laporan')renderLap();if(t==='tutup')renderTutup();if(t==='keluar')renderKeluar();if(t==='akun')renderAkun();if(t==='dev')renderDev();window.scrollTo(0,0)}
 $('#cab').onchange=e=>{S.cabang=e.target.value;try{localStorage.setItem('ks_cabang',S.cabang)}catch(x){}renderAll()};
 function applyRole(){
   $('#role').textContent=S.dev?'Developer':S.admin?'Admin':'Kasir';
@@ -539,11 +565,16 @@ function renderBook(){
 
 /* ---------- data per rentang ---------- */
 const subFrom=()=>[addDays(today(),-6),today().slice(0,8)+'01'].sort()[0];
-async function trxRange(a,b){
-  if(a>=subFrom())return S.trx.filter(x=>x.tanggal>=a&&x.tanggal<=b);
+async function allRange(a,b){
+  if(a>=subFrom())return S.trx.concat(S.keluar).filter(x=>x.tanggal>=a&&x.tanggal<=b);
   const k=a+'_'+b;if(S.range[k])return S.range[k];if(!S.db)return[];
   try{const s=await S.db.collection('transaksi').where('tanggal','>=',a).get();S.range[k]=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.tanggal<=b);return S.range[k]}catch(e){return[]}
 }
+const isOut=x=>x.jenis==='keluar';
+async function trxRange(a,b){return(await allRange(a,b)).filter(x=>!isOut(x))}
+async function keluarRange(a,b){return(await allRange(a,b)).filter(isOut)}
+const sumK=(l,src)=>l.filter(x=>!src||x.sumber===src).reduce((a,x)=>a+(+x.jumlah||0),0);
+const TUNAI_LACI='Tunai dari laci';
 function ringkas(l){
   const r={n:l.length,omzet:0,diskon:0,layanan:0,produk:0,met:{}};METODE.forEach(m=>r.met[m]=0);
   l.forEach(x=>{r.omzet+=+x.total||0;r.diskon+=+x.diskon||0;r.met[x.metode]=(r.met[x.metode]||0)+(+x.total||0);(x.items||[]).forEach(i=>{const v=(+i.harga||0)*(+i.qty||1);i.jenis==='produk'?r.produk+=v:r.layanan+=v})});return r;
@@ -554,16 +585,17 @@ const setCDate=v=>{S.cDate=v>today()?today():v;$('#cDate').value=S.cDate;renderT
 $('#cDate').onchange=e=>setCDate(e.target.value||today());
 $('#cPrev').onclick=()=>setCDate(addDays(S.cDate,-1));$('#cNext').onclick=()=>setCDate(addDays(S.cDate,1));
 ['#cModal','#cFisik'].forEach(s=>$(s).oninput=()=>calcTutup());
-let cR=null;
-function calcTutup(){if(!cR)return;const modal=num($('#cModal').value),fisik=num($('#cFisik').value),harus=modal+cR.met.Tunai,sel=fisik-harus;
-  $('#cHarus').textContent=rp(harus);const e=$('#cSel');e.textContent=($('#cFisik').value===''?'—':(sel>0?'+':sel<0?'−':'')+rp(Math.abs(sel)));e.className='selisih'+(sel<0&&$('#cFisik').value!==''?' minus':sel>0?' plus':'');return{modal,fisik,harus,sel}}
+let cR=null,cK=0;
+function calcTutup(){if(!cR)return;const modal=num($('#cModal').value),fisik=num($('#cFisik').value),harus=modal+cR.met.Tunai-cK,sel=fisik-harus;
+  $('#cHarus').textContent=rp(harus);$('#cHarusN').textContent=cK?`modal + tunai masuk ${rp(cR.met.Tunai)} − pengeluaran dari laci ${rp(cK)}`:'';const e=$('#cSel');e.textContent=($('#cFisik').value===''?'—':(sel>0?'+':sel<0?'−':'')+rp(Math.abs(sel)));e.className='selisih'+(sel<0&&$('#cFisik').value!==''?' minus':sel>0?' plus':'');return{modal,fisik,harus,sel}}
 async function renderTutup(){
   const c=S.cabang,d=S.cDate;$('#cInfo').textContent=`${tglID(d)} · Cabang ${c}`;
-  const l=(await trxRange(d,d)).filter(x=>x.cabang===c);cR=ringkas(l);
+  const l=(await trxRange(d,d)).filter(x=>x.cabang===c);cR=ringkas(l);const kl=(await keluarRange(d,d)).filter(x=>x.cabang===c);cK=sumK(kl,TUNAI_LACI);const kAll=sumK(kl);
   $('#cSum').innerHTML=`<div class="sumr"><span>Jumlah transaksi</span><b>${cR.n}</b></div><div class="sumr"><span>Penjualan layanan</span><b>${rp(cR.layanan)}</b></div><div class="sumr"><span>Penjualan produk</span><b>${rp(cR.produk)}</b></div><div class="sumr"><span>Diskon diberikan</span><b>−${rp(cR.diskon)}</b></div>`+
-    METODE.map(m=>`<div class="sumr"><span>${m}</span><b>${rp(cR.met[m])}</b></div>`).join('')+`<div class="sumr big"><span>Total uang masuk</span><b>${rp(cR.omzet)}</b></div>`;
+    METODE.map(m=>`<div class="sumr"><span>${m}</span><b>${rp(cR.met[m])}</b></div>`).join('')+`<div class="sumr big"><span>Total uang masuk</span><b>${rp(cR.omzet)}</b></div>`+
+    (kAll?`<div class="sumr"><span>Pengeluaran hari ini</span><b style="color:var(--red)">−${rp(kAll)}</b></div>`+(cK!==kAll?`<div class="sumr"><span>· diambil dari laci</span><b>−${rp(cK)}</b></div>`:''):'');
   const cl=closedDoc(c,d);$('#cInputs').hidden=!!cl;
-  if(cl){const wa=`*Tutup Kasir KULA SIGAR ${cl.cabang}*\n${tglID(cl.tanggal)}\n\nTransaksi: ${cl.jumlah}\nTotal: ${rp(cl.omzet)}\n`+METODE.map(m=>`${m}: ${rp((cl.metode||{})[m])}`).join('\n')+`\n\nModal awal: ${rp(cl.modal)}\nSeharusnya di laci: ${rp(cl.harus)}\nDihitung: ${rp(cl.fisik)}\nSelisih: ${rp(cl.selisih)}${cl.catatan?'\nCatatan: '+cl.catatan:''}\nDitutup oleh: ${nameOf(cl.oleh)}`;
+  if(cl){const wa=`*Tutup Kasir KULA SIGAR ${cl.cabang}*\n${tglID(cl.tanggal)}\n\nTransaksi: ${cl.jumlah}\nTotal: ${rp(cl.omzet)}\n`+METODE.map(m=>`${m}: ${rp((cl.metode||{})[m])}`).join('\n')+`${cl.keluar?'\nPengeluaran dari laci: −'+rp(cl.keluar):''}\n\nModal awal: ${rp(cl.modal)}\nSeharusnya di laci: ${rp(cl.harus)}\nDihitung: ${rp(cl.fisik)}\nSelisih: ${rp(cl.selisih)}${cl.catatan?'\nCatatan: '+cl.catatan:''}\nDitutup oleh: ${nameOf(cl.oleh)}`;
     $('#cClosed').innerHTML=`<div class="closed"><h3>✓ Kasir sudah ditutup</h3><div class="sumr"><span>Ditutup</span><b>${esc(new Date(cl.waktu).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}))} oleh ${esc(nameOf(cl.oleh))}</b></div><div class="sumr"><span>Seharusnya di laci</span><b>${rp(cl.harus)}</b></div><div class="sumr"><span>Dihitung</span><b>${rp(cl.fisik)}</b></div><div class="sumr"><span>Selisih</span><b class="${cl.selisih<0?'selisih minus':'selisih'}">${rp(cl.selisih)}</b></div>${cl.catatan?`<p class="note">Catatan: ${esc(cl.catatan)}</p>`:''}
       ${cR.omzet!==cl.omzet?`<p class="warn">Ada transaksi setelah ditutup: total sekarang ${rp(cR.omzet)}, saat ditutup ${rp(cl.omzet)}.</p>`:''}
       <div class="chips" style="margin-top:10px"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(wa)}" target="_blank" rel="noopener">Kirim laporan ke WA owner</a>${S.admin?`<button class="btn" id="cReopen">Buka kembali</button>`:''}</div></div>`;
@@ -575,8 +607,40 @@ async function renderTutup(){
 $('#cSimpan').onclick=async()=>{const err=$('#cErr');err.textContent='';if(!cR||!S.db){err.textContent='Belum tersambung.';return}
   if($('#cFisik').value===''){err.textContent='Isi jumlah uang tunai yang dihitung.';return}
   const k=calcTutup(),c=S.cabang,d=S.cDate;
-  const docu={cabang:c,tanggal:d,jumlah:cR.n,omzet:cR.omzet,layanan:cR.layanan,produk:cR.produk,diskon:cR.diskon,metode:cR.met,modal:k.modal,harus:k.harus,fisik:k.fisik,selisih:k.sel,catatan:$('#cCat').value.trim(),oleh:S.me,waktu:new Date().toISOString()};
+  const docu={cabang:c,tanggal:d,jumlah:cR.n,omzet:cR.omzet,layanan:cR.layanan,produk:cR.produk,diskon:cR.diskon,metode:cR.met,modal:k.modal,keluar:cK,harus:k.harus,fisik:k.fisik,selisih:k.sel,catatan:$('#cCat').value.trim(),oleh:S.me,waktu:new Date().toISOString()};
   try{await S.db.collection('tutup').doc(c+'_'+d).set(docu);['#cModal','#cFisik','#cCat'].forEach(s=>$(s).value='');toast('Kasir ditutup')}catch(x){err.textContent='Gagal menyimpan tutup kasir. Periksa internet atau masa langganan.'}};
+
+/* ---------- pengeluaran ---------- */
+const KAT=['Galon / air minum','Minyak urut','Listrik / token','Kebersihan','Makan / konsumsi','Lainnya'];
+const SRC=['Tunai dari laci','Transfer / non-tunai'];
+const chipsHtml=(arr,cur)=>arr.map(k=>`<button type="button" data-v="${esc(k)}" aria-pressed="${k===cur}">${esc(k)}</button>`).join('');
+function paintKChips(){$('#xKat').innerHTML=chipsHtml(KAT,S.kKat);$('#xSrc').innerHTML=chipsHtml(SRC,S.kSrc)}
+paintKChips();
+$('#xKat').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.kKat=b.dataset.v;paintKChips();if(!$('#xKet').value)$('#xKet').placeholder='Misal: '+(S.kKat==='Lainnya'?'beli handuk':S.kKat.toLowerCase())};
+$('#xSrc').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.kSrc=b.dataset.v;paintKChips()};
+const setKDate=v=>{S.kDate=v>today()?today():v;$('#xDate').value=S.kDate;renderKeluar()};
+$('#xDate').value=S.kDate;$('#xDate').onchange=e=>setKDate(e.target.value||today());
+$('#xPrev').onclick=()=>setKDate(addDays(S.kDate,-1));$('#xNext').onclick=()=>setKDate(addDays(S.kDate,1));
+async function renderKeluar(){
+  const c=S.cabang,d=S.kDate;$('#xInfo').textContent=`${tglID(d)} · Cabang ${c}`;
+const h=$('#xList').previousElementSibling;if(h)h.textContent=d===today()?'Pengeluaran hari ini':'Pengeluaran '+tglID(d);
+  const l=(await keluarRange(d,d)).filter(x=>x.cabang===c).sort((a,b)=>String(b.waktu).localeCompare(String(a.waktu)));
+  $('#xList').innerHTML=l.length?l.map(x=>`<div class="it"><div>${esc(x.jam||'')} · ${esc(x.kategori||'')}${x.keterangan?' — '+esc(x.keterangan):''}<br><span>${esc(x.sumber||'')} · ${esc(nameOf(x.kasirId))}</span>${S.admin||x.kasirId===S.me&&x.tanggal===today()?` <button class="del" data-kdel="${esc(x.id)}" style="border:1px solid var(--line);background:none;border-radius:8px;min-height:30px;padding:2px 8px;font-size:12px;color:var(--red);cursor:pointer">Hapus</button>`:''}</div><b style="color:var(--red)">−${rp(x.jumlah)}</b></div>`).join(''):`<p class="empty">${S.ok.x?'Belum ada pengeluaran.':'Memuat…'}</p>`;
+  const t=sumK(l),tl=sumK(l,TUNAI_LACI);
+  $('#xTot').innerHTML=l.length?`<div class="sumr big"><span>Total pengeluaran</span><b>−${rp(t)}</b></div>${tl?`<p class="note">${rp(tl)} diambil dari laci → otomatis dikurangi di Tutup Kasir.</p>`:''}`:'';
+}
+$('#xList').onclick=async e=>{const b=e.target.closest('[data-kdel]');if(!b||!S.db)return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Yakin hapus?';return}
+  try{await S.db.collection('transaksi').doc(b.dataset.kdel).delete();S.range={};toast('Pengeluaran dihapus')}catch(x){toast('Gagal menghapus')}};
+$('#xSimpan').onclick=async()=>{const err=$('#xErr');err.textContent='';if(!S.db){err.textContent='Belum tersambung.';return}
+  const j=num($('#xJml').value);if(!j){err.textContent='Isi jumlah uangnya.';return}
+  const d=S.kDate,now=new Date(),c=S.cabang;
+  if(closedDoc(c,d)&&S.kSrc===TUNAI_LACI&&!confirmK){confirmK=true;err.textContent='Kasir tanggal ini sudah ditutup. Tekan Simpan sekali lagi kalau tetap mau dicatat.';return}
+  confirmK=false;
+  const docu={jenis:'keluar',tanggal:d,jam:now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':'),waktu:now.toISOString(),cabang:c,kategori:S.kKat,keterangan:$('#xKet').value.trim(),jumlah:j,sumber:S.kSrc,kasirId:S.me};
+  const btn=$('#xSimpan');btn.disabled=true;
+  try{await S.db.collection('transaksi').doc(uid('K')).set(docu);$('#xKet').value='';$('#xJml').value='';toast('Pengeluaran dicatat: '+rp(j))}catch(x){err.textContent='Gagal menyimpan. Periksa internet atau masa langganan.'}
+  btn.disabled=false};
+let confirmK=false;
 
 /* ---------- laporan (admin) ---------- */
 const PER=[['hari','Hari ini'],['7','7 hari'],['bulan','Bulanan']];
@@ -594,11 +658,15 @@ async function renderLap(){
   const[a,b]=range();if(b<a){$('#rInfo').textContent='Bulan ini belum dimulai.';return}
   $('#rInfo').textContent=`${tglID(a)} – ${tglID(b)} · ${S.rCab}`;
   const all=await trxRange(a,b),l=all.filter(x=>S.rCab==='Semua cabang'||x.cabang===S.rCab);const R=ringkas(l);
-  $('#rKpi').innerHTML=`<div class="kpi main"><span>Total uang masuk</span><b>${rp(R.omzet)}</b></div><div class="kpi bersih"><span>Bersih setelah bagi hasil</span><b id="kBersih">-</b><span id="kBersihN"></span></div><div class="kpi"><span id="kBagiL">Bagian terapis</span><b id="kBagi">-</b></div><div class="kpi"><span>Transaksi</span><b>${R.n}</b></div><div class="kpi"><span>Layanan / Produk</span><b>${rp(R.layanan)}</b><span>${rp(R.produk)} produk</span></div><div class="kpi"><span>Total diskon</span><b>${rp(R.diskon)}</b></div>`;
+  const KL=(await keluarRange(a,b)).filter(x=>S.rCab==='Semua cabang'||x.cabang===S.rCab),KT=sumK(KL);
+  $('#rKpi').innerHTML=`<div class="kpi main"><span>Total uang masuk</span><b>${rp(R.omzet)}</b></div><div class="kpi bersih"><span>Bersih (setelah terapis & pengeluaran)</span><b id="kBersih">-</b><span id="kBersihN"></span></div><div class="kpi"><span id="kBagiL">Bagian terapis</span><b id="kBagi">-</b></div><div class="kpi keluar"><span>Pengeluaran</span><b>${KT?'−'+rp(KT):rp(0)}</b></div><div class="kpi"><span>Transaksi</span><b>${R.n}</b></div><div class="kpi"><span>Layanan / Produk</span><b>${rp(R.layanan)}</b><span>${rp(R.produk)} produk</span></div><div class="kpi"><span>Total diskon</span><b>${rp(R.diskon)}</b></div>`;
   const cabs=S.rCab==='Semua cabang'?['Barabai','Tanjung']:[S.rCab];
   const days=[];for(let d=a;d<=b;d=addDays(d,1))days.push(d);
   const rows=days.map(d=>{const s=l.filter(x=>x.tanggal===d),r=ringkas(s),cls=cabs.map(c=>closedDoc(c,d)).filter(Boolean);return{d,n:r.n,omzet:r.omzet,tunai:r.met.Tunai,non:r.omzet-r.met.Tunai,tutup:cls.length+'/'+cabs.length,sel:cls.reduce((q,x)=>q+(+x.selisih||0),0),closedAll:cls.length===cabs.length}}).reverse();
-  LAP={l,rows,R};
+  LAP={l,rows,R,KL,KT};
+  const kg=group(KL,x=>x.kategori||'Lainnya',x=>+x.jumlah||0).sort((p,q)=>q[1]-p[1]);
+  $('#rKel').innerHTML=(KL.length?bars(kg,r=>`${rp(r[1])} · ${r[2]}×`):'<p class="empty">Belum ada pengeluaran di periode ini.</p>')+
+    (KL.length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Tanggal</th><th>Cabang</th><th>Untuk</th><th>Dari</th><th>Oleh</th><th class="n">Jumlah</th><th></th></tr></thead><tbody>`+[...KL].sort((p,q)=>String(q.waktu).localeCompare(String(p.waktu))).map(x=>`<tr><td>${esc(x.tanggal.slice(8))}/${esc(x.tanggal.slice(5,7))} ${esc(x.jam||'')}</td><td>${esc(x.cabang)}</td><td>${esc(x.kategori||'')}${x.keterangan?' — '+esc(x.keterangan):''}</td><td>${esc(x.sumber||'')}</td><td>${esc(nameOf(x.kasirId))}</td><td class="n">−${rp(x.jumlah)}</td><td><button class="del" data-del="${esc(x.id)}">Hapus</button></td></tr>`).join('')+`</tbody></table></div>`:'');
   $('#rDayTbl').innerHTML=`<thead><tr><th>Tanggal</th><th class="n">Transaksi</th><th class="n">Tunai</th><th class="n">Non-tunai</th><th class="n">Total</th><th>Tutup kasir</th><th class="n">Selisih kas</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(pDate(r.d).toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short'}))}</td><td class="n">${r.n}</td><td class="n">${rp(r.tunai)}</td><td class="n">${rp(r.non)}</td><td class="n"><b>${rp(r.omzet)}</b></td><td class="${r.closedAll?'ok':'no'}">${r.closedAll?'✓ ':''}${esc(r.tutup)}</td><td class="n">${rp(r.sel)}</td></tr>`).join('')+`<tr><td><b>Total</b></td><td class="n"><b>${R.n}</b></td><td class="n"><b>${rp(R.met.Tunai)}</b></td><td class="n"><b>${rp(R.omzet-R.met.Tunai)}</b></td><td class="n"><b>${rp(R.omzet)}</b></td><td></td><td class="n"><b>${rp(rows.reduce((q,r)=>q+r.sel,0))}</b></td></tr></tbody>`;
   $('#rMet').innerHTML=bars(METODE.map(m=>[m,R.met[m]]).filter(r=>r[1]>0),r=>rp(r[1]));
   $('#rCabBars').innerHTML=bars(group(l,x=>x.cabang,x=>+x.total||0).sort((p,q)=>q[1]-p[1]),r=>`${rp(r[1])} · ${r[2]}×`);
@@ -610,6 +678,7 @@ async function renderLap(){
   const tr=[...l].sort((p,q)=>q.waktu.localeCompare(p.waktu));
   $('#rTbl').innerHTML=`<thead><tr><th>Waktu</th><th>Cabang</th><th>Item</th><th>Terapis</th><th>Kasir</th><th>Bayar</th><th class="n">Total</th><th></th></tr></thead><tbody>`+(tr.length?tr.slice(0,300).map(x=>`<tr><td>${esc(x.tanggal.slice(8))}/${esc(x.tanggal.slice(5,7))} ${esc(x.jam)}</td><td>${esc(x.cabang)}</td><td>${esc((x.items||[]).map(i=>i.nama+(i.qty>1?' ×'+i.qty:'')).join(', '))}</td><td>${esc(x.terapisNama||'-')}</td><td>${esc(nameOf(x.kasirId))}</td><td>${esc(x.metode)}</td><td class="n">${rp(x.total)}</td><td><button class="del" data-del="${esc(x.id)}">Hapus</button></td></tr>`).join(''):`<tr><td colspan="8" class="empty">Belum ada transaksi di periode ini.</td></tr>`)+'</tbody>';
 }
+$('#rKel').onclick=e=>$('#rTbl').onclick(e);
 $('#rTbl').onclick=async e=>{const b=e.target.closest('[data-del]');if(!b||!S.db)return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Yakin hapus?';return}
   try{await S.db.collection('transaksi').doc(b.dataset.del).delete();S.range={};toast('Transaksi dihapus');renderLap()}catch(x){toast('Gagal menghapus')}};
 const shortNm=n=>String(n).replace(/Urut Singkal\s*\/\s*Full Body/i,'FB').replace(/ menit/i,' mnt');
@@ -622,7 +691,7 @@ function renderBagi(){const l=LAP.l||[],pct=parseFloat(String($('#bhPct').value)
   BAGI=[...m.values()].sort((a,b)=>b.nilai-a.nilai||a.nama.localeCompare(b.nama)).map(o=>({...o,rin:Object.entries(o.rinci).map(([k,q])=>k+' ×'+q).join(', '),bagian:Math.round(o.nilai*pct/100)}));
   const tot=BAGI.reduce((a,o)=>({tamu:a.tamu+o.tamu,nilai:a.nilai+o.nilai,bagian:a.bagian+o.bagian}),{tamu:0,nilai:0,bagian:0});
   const om=+(LAP.R&&LAP.R.omzet)||l.reduce((a,x)=>a+(+x.total||0),0);
-  if($('#kBersih')){$('#kBagiL').textContent=pct?`Bagian terapis (${pct}%)`:'Bagian terapis';$('#kBagi').textContent=pct?rp(tot.bagian):'-';$('#kBersih').textContent=pct?rp(om-tot.bagian):rp(om);$('#kBersihN').textContent=pct?'uang masuk − bagian terapis':'isi % di Bagi hasil terapis'}
+  if($('#kBersih')){$('#kBagiL').textContent=pct?`Bagian terapis (${pct}%)`:'Bagian terapis';$('#kBagi').textContent=pct?rp(tot.bagian):'-';const kt=+LAP.KT||0;$('#kBersih').textContent=rp(om-(pct?tot.bagian:0)-kt);$('#kBersihN').textContent=(pct?'uang masuk − bagian terapis':'isi % di Bagi hasil terapis')+(kt?' − pengeluaran':'')}
   $('#rBagi').innerHTML=`<thead><tr><th>Terapis</th><th class="n" style="display:none">Tamu</th><th>Rincian layanan</th><th class="n">Total layanan</th>${pct?`<th class="n">Bagian terapis (${pct}%)</th>`:''}</tr></thead><tbody>`+
    (BAGI.length?BAGI.map(o=>`<tr><td class="bh-n">${esc(o.nama)} <span class="note" style="font-weight:500">· ${o.tamu} tamu</span></td><td class="n" data-l="Tamu" style="display:none">${o.tamu}</td><td class="bh-r">${esc(o.rin||'Belum ada tamu')}</td><td class="n" data-l="Total layanan">${rp(o.nilai)}</td>${pct?`<td class="n" data-l="Bagian terapis (${pct}%)"><b>${rp(o.bagian)}</b></td>`:''}</tr>`).join('')+`<tr><td class="bh-n">Total · ${tot.tamu} tamu</td><td style="display:none"></td><td class="bh-r"></td><td class="n" data-l="Total layanan"><b>${rp(tot.nilai)}</b></td>${pct?`<td class="n" data-l="Bagian terapis (${pct}%)"><b>${rp(tot.bagian)}</b></td>`:''}</tr>`:`<tr><td colspan="5" class="empty">Belum ada terapis. Tambahkan di tab Atur.</td></tr>`)+'</tbody>'}
 const csv=rows=>'﻿'+rows.map(r=>r.map(v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
@@ -630,6 +699,7 @@ function unduh(name,rows){const url=URL.createObjectURL(new Blob([csv(rows)],{ty
 const fname=k=>{const[a,b]=range();return `KulaSigar ${k} ${S.rCab.replace(' cabang','')} ${a} sd ${b}.csv`};
 $('#dlDay').onclick=()=>unduh(fname('rekap harian'),[['Tanggal','Transaksi','Tunai','Non-tunai','Total','Tutup kasir','Selisih kas'],...[...LAP.rows].reverse().map(r=>[r.d,r.n,r.tunai,r.non,r.omzet,r.tutup,r.sel])]);
 $('#dlTer').onclick=()=>{const pct=parseFloat(String($('#bhPct').value).replace(',','.'))||0;unduh(fname('bagi hasil terapis'),[['Terapis','Jumlah tamu','Rincian layanan','Total layanan (Rp)',...(pct?['Bagian terapis '+pct+'% (Rp)']:[])],...BAGI.map(o=>[o.nama,o.tamu,o.rin,o.nilai,...(pct?[o.bagian]:[])])])};
+$('#dlKel').onclick=()=>unduh(fname('pengeluaran'),[['Tanggal','Jam','Cabang','Kategori','Keterangan','Sumber uang','Dicatat oleh','Jumlah (Rp)'],...[...(LAP.KL||[])].sort((p,q)=>String(p.waktu).localeCompare(String(q.waktu))).map(x=>[x.tanggal,x.jam,x.cabang,x.kategori,x.keterangan,x.sumber,nameOf(x.kasirId),x.jumlah])]);
 $('#dlTrx').onclick=()=>unduh(fname('transaksi'),[['No','Tanggal','Jam','Cabang','Item','Terapis','Kasir','Tamu','Metode','Subtotal','Diskon','Total'],...[...LAP.l].sort((p,q)=>p.waktu.localeCompare(q.waktu)).map(x=>[x.no,x.tanggal,x.jam,x.cabang,(x.items||[]).map(i=>i.nama+' x'+i.qty).join(', '),x.terapisNama,nameOf(x.kasirId),x.tamu,x.metode,x.subtotal,x.diskon,x.total])]);
 
 /* ---------- atur (admin) ---------- */
@@ -711,7 +781,7 @@ $('#seedBtn').onclick=async()=>{const L=[['Urut Singkal / Full Body 60 menit',60
 function autoSeed(){if(S.autoSeeded||!S.admin||!S.ok.l||!S.ok.t)return;const real=['joko','m. noor','ijay','eka','rahmi'];
   const contoh=S.terapis.some(t=>/^\s*terapis\s*\d+\s*$/i.test(t.nama)),adaAsli=S.terapis.some(t=>real.includes(String(t.nama).trim().toLowerCase()));
   if(contoh||!adaAsli||!S.layanan.length){S.autoSeeded=1;$('#seedBtn').click()}}
-function renderAll(){renderGrid();fillTer($('#kTer'),S.cabang);renderCart();renderToday();renderBook();if(!$('#bForm').hidden)fillBForm();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-laporan').hidden)renderLap();renderAtur()}
+function renderAll(){renderGrid();fillTer($('#kTer'),S.cabang);renderCart();renderToday();renderBook();if(!$('#bForm').hidden)fillBForm();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-keluar').hidden)renderKeluar();if(!$('#t-laporan').hidden)renderLap();renderAtur()}
 
 /* ---------- data online ---------- */
 function start(){
@@ -725,7 +795,7 @@ function start(){
   sub(DB.collection('users'),'users','u',()=>{const me=S.users.find(u=>u.id===S.me);if(me&&!S.dev){if(me.aktif===false){signOut(auth);return}S.meDoc=me;const was=S.admin;S.admin=me.peran==='admin';if(was!==S.admin||S.lockCab!==(me.cabang&&me.cabang!=='Semua'&&!S.admin?me.cabang:''))applyRole()}renderToday();if(!$('#t-akun').hidden)renderAkun()});
   S.unsub.push(onSnapshot(doc(fs,'sistem','lisensi'),s=>{S.lic=s.exists()?s.data():null;S.ok.s=1;renderLic();if(!$('#t-dev').hidden)renderDev()},()=>{S.ok.s=1;renderLic()}));
   const t=today();
-  sub(DB.collection('transaksi').where('tanggal','>=',subFrom()),'trx','x',()=>{S.range={};renderToday();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-laporan').hidden)renderLap()});
+  sub(DB.collection('transaksi').where('tanggal','>=',subFrom()),'trx','x',()=>{S.keluar=S.trx.filter(isOut);S.trx=S.trx.filter(x=>!isOut(x));S.range={};if(!$('#t-keluar').hidden)renderKeluar();renderToday();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-laporan').hidden)renderLap()});
   sub(DB.collection('booking').where('tanggal','>=',addDays(t,-7)),'booking','b',renderBook);
   sub(DB.collection('tutup').where('tanggal','>=',addDays(t,-70)),'tutup','c',()=>{calc();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-laporan').hidden)renderLap()});
 }

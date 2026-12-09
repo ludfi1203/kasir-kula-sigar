@@ -243,6 +243,7 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 .kchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;min-height:40px;cursor:pointer}
 .kchips button[aria-pressed="true"]{background:var(--g);color:#fff;border-color:var(--g)}
 .kpi.keluar b{color:var(--red)}
+.dlbox{margin-bottom:16px;background:var(--gs);border-color:var(--g)}
 </style>
 <section id="t-keluar" class="tab" hidden>
   <div class="hrow"><div class="daynav"><button id="xPrev" aria-label="Hari sebelumnya">‹</button><input type="date" id="xDate" aria-label="Tanggal pengeluaran"><button id="xNext" aria-label="Hari berikutnya">›</button></div><span class="note" id="xInfo"></span></div>
@@ -264,13 +265,14 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 <section id="t-laporan" class="tab" hidden>
   <div class="hrow"><div class="chips" id="rPer"></div><div class="chips"><input type="month" id="rMon" aria-label="Bulan" style="width:auto" hidden><select id="rCab" style="width:auto" aria-label="Cabang laporan"><option>Semua cabang</option><option>Barabai</option><option>Tanjung</option></select></div></div>
   <p class="note" id="rInfo"></p>
+  <div class="card dlbox"><button class="btn pri big" id="dlAll">⬇ Unduh laporan lengkap (Excel)</button><p class="note" style="margin:6px 0 0">Satu file, 5 halaman rapi: Ringkasan · Per Hari · Terapis · Pengeluaran · Transaksi. Buka pakai WPS / Excel / Google Sheets.</p></div>
   <div class="kpis" id="rKpi"></div>
-  <div class="card" style="margin-bottom:16px"><div class="hrow"><h3 style="margin:0">Rekap per hari & status tutup kasir</h3><button class="btn" id="dlDay">Unduh rekap (Excel/CSV)</button></div><div class="scroll"><table id="rDayTbl"></table></div></div>
-  <div class="card" style="margin-bottom:16px"><div class="hrow"><h3 style="margin:0">Bagi hasil terapis</h3><button class="btn" id="dlTer">Unduh rekap terapis (Excel/CSV)</button></div>
+  <div class="card" style="margin-bottom:16px"><div class="hrow"><h3 style="margin:0">Rekap per hari & status tutup kasir</h3></div><div class="scroll"><table id="rDayTbl"></table></div></div>
+  <div class="card" style="margin-bottom:16px"><div class="hrow"><h3 style="margin:0">Bagi hasil terapis</h3></div>
     <label style="max-width:260px;margin:10px 0">Bagian terapis (% dari harga layanan)<input id="bhPct" inputmode="decimal" placeholder="Misal: 40"></label>
     <div class="scroll"><table id="rBagi"></table></div>
     <p class="note">Dihitung dari harga layanan (produk tidak ikut, sebelum diskon). Persen tersimpan di HP ini.</p></div>
-  <div class="card" style="margin-bottom:16px"><div class="hrow"><h3 style="margin:0">Pengeluaran</h3><button class="btn" id="dlKel">Unduh pengeluaran (Excel/CSV)</button></div><div id="rKel" style="margin-top:8px"></div></div>
+  <div class="card" style="margin-bottom:16px"><div class="hrow"><h3 style="margin:0">Pengeluaran</h3></div><div id="rKel" style="margin-top:8px"></div></div>
   <div class="grid2">
     <div class="card"><h3>Uang masuk per metode bayar</h3><div id="rMet"></div></div>
     <div class="card"><h3>Per cabang</h3><div id="rCabBars"></div></div>
@@ -279,7 +281,7 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
     <div class="card"><h3>Kinerja terapis</h3><div id="rTer"></div></div>
     <div class="card"><h3>Per kasir</h3><div id="rKas"></div></div>
   </div>
-  <div class="card"><div class="hrow"><h3 style="margin:0">Daftar transaksi</h3><button class="btn" id="dlTrx">Unduh transaksi (Excel/CSV)</button></div><div class="scroll"><table id="rTbl"></table></div></div>
+  <div class="card"><div class="hrow"><h3 style="margin:0">Daftar transaksi</h3></div><div class="scroll"><table id="rTbl"></table></div></div>
   <p class="err" id="dlErr"></p>
 </section>
 
@@ -373,7 +375,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.10";
+const VERSION="1.0.11";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -662,7 +664,7 @@ async function renderLap(){
   $('#rKpi').innerHTML=`<div class="kpi main"><span>Total uang masuk</span><b>${rp(R.omzet)}</b></div><div class="kpi bersih"><span>Bersih (setelah terapis & pengeluaran)</span><b id="kBersih">-</b><span id="kBersihN"></span></div><div class="kpi"><span id="kBagiL">Bagian terapis</span><b id="kBagi">-</b></div><div class="kpi keluar"><span>Pengeluaran</span><b>${KT?'−'+rp(KT):rp(0)}</b></div><div class="kpi"><span>Transaksi</span><b>${R.n}</b></div><div class="kpi"><span>Layanan / Produk</span><b>${rp(R.layanan)}</b><span>${rp(R.produk)} produk</span></div><div class="kpi"><span>Total diskon</span><b>${rp(R.diskon)}</b></div>`;
   const cabs=S.rCab==='Semua cabang'?['Barabai','Tanjung']:[S.rCab];
   const days=[];for(let d=a;d<=b;d=addDays(d,1))days.push(d);
-  const rows=days.map(d=>{const s=l.filter(x=>x.tanggal===d),r=ringkas(s),cls=cabs.map(c=>closedDoc(c,d)).filter(Boolean);return{d,n:r.n,omzet:r.omzet,tunai:r.met.Tunai,non:r.omzet-r.met.Tunai,tutup:cls.length+'/'+cabs.length,sel:cls.reduce((q,x)=>q+(+x.selisih||0),0),closedAll:cls.length===cabs.length}}).reverse();
+  const rows=days.map(d=>{const s=l.filter(x=>x.tanggal===d),r=ringkas(s),cls=cabs.map(c=>closedDoc(c,d)).filter(Boolean);return{d,n:r.n,omzet:r.omzet,tunai:r.met.Tunai,non:r.omzet-r.met.Tunai,tutup:cls.length+'/'+cabs.length,cn:cls.length,cb:cabs.length,sel:cls.reduce((q,x)=>q+(+x.selisih||0),0),closedAll:cls.length===cabs.length}}).reverse();
   LAP={l,rows,R,KL,KT};
   const kg=group(KL,x=>x.kategori||'Lainnya',x=>+x.jumlah||0).sort((p,q)=>q[1]-p[1]);
   $('#rKel').innerHTML=(KL.length?bars(kg,r=>`${rp(r[1])} · ${r[2]}×`):'<p class="empty">Belum ada pengeluaran di periode ini.</p>')+
@@ -697,10 +699,91 @@ function renderBagi(){const l=LAP.l||[],pct=parseFloat(String($('#bhPct').value)
 const csv=rows=>'﻿'+rows.map(r=>r.map(v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
 function unduh(name,rows){const url=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 const fname=k=>{const[a,b]=range();return `KulaSigar ${k} ${S.rCab.replace(' cabang','')} ${a} sd ${b}.csv`};
-$('#dlDay').onclick=()=>unduh(fname('rekap harian'),[['Tanggal','Transaksi','Tunai','Non-tunai','Total','Tutup kasir','Selisih kas'],...[...LAP.rows].reverse().map(r=>[r.d,r.n,r.tunai,r.non,r.omzet,r.tutup,r.sel])]);
-$('#dlTer').onclick=()=>{const pct=parseFloat(String($('#bhPct').value).replace(',','.'))||0;unduh(fname('bagi hasil terapis'),[['Terapis','Jumlah tamu','Rincian layanan','Total layanan (Rp)',...(pct?['Bagian terapis '+pct+'% (Rp)']:[])],...BAGI.map(o=>[o.nama,o.tamu,o.rin,o.nilai,...(pct?[o.bagian]:[])])])};
-$('#dlKel').onclick=()=>unduh(fname('pengeluaran'),[['Tanggal','Jam','Cabang','Kategori','Keterangan','Sumber uang','Dicatat oleh','Jumlah (Rp)'],...[...(LAP.KL||[])].sort((p,q)=>String(p.waktu).localeCompare(String(q.waktu))).map(x=>[x.tanggal,x.jam,x.cabang,x.kategori,x.keterangan,x.sumber,nameOf(x.kasirId),x.jumlah])]);
-$('#dlTrx').onclick=()=>unduh(fname('transaksi'),[['No','Tanggal','Jam','Cabang','Item','Terapis','Kasir','Tamu','Metode','Subtotal','Diskon','Total'],...[...LAP.l].sort((p,q)=>p.waktu.localeCompare(q.waktu)).map(x=>[x.no,x.tanggal,x.jam,x.cabang,(x.items||[]).map(i=>i.nama+' x'+i.qty).join(', '),x.terapisNama,nameOf(x.kasirId),x.tamu,x.metode,x.subtotal,x.diskon,x.total])]);
+
+
+/* ---------- unduh Excel (.xlsx) satu file ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}})();
+function zipBlob(files,type){const enc=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  files.forEach(([name,str])=>{const n=enc.encode(name),data=enc.encode(str),crc=CRC(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,n.length,true);
+    parts.push(h.buffer,n,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,n.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,n);off+=30+n.length+data.length});
+  const cs=cen.reduce((a,x)=>a+x.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type})}
+const xe=v=>String(v??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+/* gaya: 0 biasa,1 kepala tabel,2 rupiah,3 judul,4 tebal,5 rupiah total,6 catatan,7 teks bungkus,8 teks/angka,9 label total */
+const XT=(v,s=8)=>({t:'s',v,s}),XN=(v,s=8)=>({t:'n',v:+v||0,s}),XR=(v,s=2)=>({t:'n',v:+v||0,s});
+function sheetXml(sh){const col=i=>String.fromCharCode(65+i);
+  const rows=sh.rows.map((r,ri)=>`<row r="${ri+1}"${sh.tall&&sh.tall[ri]?` ht="${sh.tall[ri]}" customHeight="1"`:''}>`+(r||[]).map((c,ci)=>{if(c==null||c==='')return'';if(typeof c!=='object')c=typeof c==='number'?XN(c):XT(c);const ref=col(ci)+(ri+1);
+    return c.t==='n'?`<c r="${ref}" s="${c.s}"><v>${c.v}</v></c>`:`<c r="${ref}" s="${c.s}" t="inlineStr"><is><t xml:space="preserve">${xe(c.v)}</t></is></c>`}).join('')+'</row>').join('');
+  const fz=sh.freeze?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`:'';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${fz}<cols>${sh.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData>${sh.merge&&sh.merge.length?`<mergeCells count="${sh.merge.length}">${sh.merge.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`}
+const XSTYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;#,##0;\\-&quot;Rp&quot;#,##0;&quot;Rp&quot;0"/></numFmts>
+<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FF0B6F5C"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0B6F5C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDF2E7"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFC9D6CF"/></left><right style="thin"><color rgb="FFC9D6CF"/></right><top style="thin"><color rgb="FFC9D6CF"/></top><bottom style="thin"><color rgb="FFC9D6CF"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/><xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+function xlsxBlob(sheets){const W='http://schemas.openxmlformats.org/';
+  const files=[['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${W}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${W}package/2006/relationships"><Relationship Id="rId1" Type="${W}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${W}spreadsheetml/2006/main" xmlns:r="${W}officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${W}package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${W}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${W}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',XSTYLES],...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s)])];
+  return zipBlob(files,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+const tglPendek=d=>pDate(d).toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const tglAngka=d=>String(d||'').split('-').reverse().join('/');
+const H=a=>a.map(v=>XT(v,1));
+function buatLaporanExcel(){
+  const[a,b]=range(),cab=S.rCab,pct=parseFloat(String($('#bhPct').value).replace(',','.'))||0;
+  const l=LAP.l||[],R=LAP.R||ringkas([]),KL=LAP.KL||[],KT=+LAP.KT||0;
+  const bagian=BAGI.reduce((q,o)=>q+o.bagian,0),bersih=R.omzet-(pct?bagian:0)-KT;
+  const head=judul=>[[XT(judul,3)],[XT(`Periode: ${tglID(a)} s/d ${tglID(b)}`,0)],[XT(`Cabang: ${cab}`,0)],[]];
+  // 1 Ringkasan
+  const r1=head('Laporan Rumah Pijat KULA SIGAR');
+  r1.push(H(['Keterangan','Jumlah']));
+  r1.push([XT('Total uang masuk',4),XR(R.omzet,5)]);
+  METODE.forEach(m=>r1.push([XT('   • dibayar '+m),XR(R.met[m])]));
+  r1.push([XT(pct?`Dikurangi bagian terapis (${pct}%)`:'Dikurangi bagian terapis (persen belum diisi)'),XR(pct?-bagian:0)]);
+  r1.push([XT('Dikurangi pengeluaran'),XR(-KT)]);
+  r1.push([XT('UANG BERSIH',9),XR(bersih,5)]);
+  r1.push([]);r1.push(H(['Info lain','']));
+  r1.push([XT('Jumlah transaksi'),XN(R.n)]);r1.push([XT('Jumlah tamu yang dilayani terapis'),XN(l.filter(x=>x.terapisNama).length)]);
+  r1.push([XT('Penjualan layanan'),XR(R.layanan)]);r1.push([XT('Penjualan produk'),XR(R.produk)]);r1.push([XT('Total diskon diberikan'),XR(R.diskon)]);
+  r1.push([]);r1.push([XT('Cara baca: UANG BERSIH = Total uang masuk − bagian terapis − pengeluaran. Rincian ada di halaman (tab) bawah: Per Hari, Terapis, Pengeluaran, Transaksi.',6)]);
+  r1.push([XT('Diunduh '+new Date().toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short'})+' oleh '+nameOf(S.me),6)]);
+  // 2 Per Hari
+  const kd={};KL.forEach(x=>kd[x.tanggal]=(kd[x.tanggal]||0)+(+x.jumlah||0));
+  const hr=[...LAP.rows].reverse().filter(r=>r.n||kd[r.d]||r.cn);
+  const r2=head('Rekap per hari');r2.push(H(['Tanggal','Jumlah transaksi','Tunai','Non-tunai (QRIS/TF/debit)','Total uang masuk','Pengeluaran','Tutup kasir','Selisih kas']));
+  hr.forEach(r=>r2.push([XT(tglPendek(r.d)),XN(r.n),XR(r.tunai),XR(r.non),XR(r.omzet),XR(-(kd[r.d]||0)),XT(!r.cn?'Belum ditutup':r.cb>1?(r.cn===r.cb?'Sudah semua cabang':`Sudah ${r.cn} dari ${r.cb} cabang`):'Sudah ditutup'),XR(r.sel)]));
+  if(!hr.length)r2.push([XT('Belum ada transaksi di periode ini.',6)]);
+  const sm=k=>hr.reduce((q,r)=>q+(+r[k]||0),0);
+  r2.push([XT('TOTAL',9),XN(sm('n'),9),XR(sm('tunai'),5),XR(sm('non'),5),XR(sm('omzet'),5),XR(-KT,5),XT('',9),XR(sm('sel'),5)]);
+  r2.push([]);r2.push([XT('Selisih kas: minus = uang di laci kurang, plus = lebih (dibanding yang seharusnya).',6)]);
+  // 3 Terapis
+  const r3=head('Bagi hasil terapis');r3.push(H(['Nama terapis','Jumlah tamu','Rincian layanan','Total harga layanan',pct?`Bagian terapis (${pct}%)`:'Bagian terapis']));
+  BAGI.forEach(o=>r3.push([XT(o.nama),XN(o.tamu),XT(o.rin||'Belum ada tamu',7),XR(o.nilai),pct?XR(o.bagian):XT('isi % dulu')]));
+  r3.push([XT('TOTAL',9),XN(BAGI.reduce((q,o)=>q+o.tamu,0),9),XT('',9),XR(BAGI.reduce((q,o)=>q+o.nilai,0),5),XR(pct?bagian:0,5)]);
+  r3.push([]);r3.push([XT(pct?`Bagian terapis = ${pct}% dari harga layanan (sebelum diskon, produk tidak ikut).`:'Persen bagi hasil belum diisi. Isi dulu di menu Laporan → Bagi hasil terapis, lalu unduh lagi.',6)]);
+  // 4 Pengeluaran
+  const r4=head('Pengeluaran');r4.push(H(['Tanggal','Jam','Cabang','Untuk apa','Keterangan','Uang dari','Dicatat oleh','Jumlah']));
+  [...KL].sort((p,q)=>String(p.waktu).localeCompare(String(q.waktu))).forEach(x=>r4.push([XT(tglAngka(x.tanggal)),XT(x.jam||''),XT(x.cabang),XT(x.kategori||''),XT(x.keterangan||'',7),XT(x.sumber||''),XT(nameOf(x.kasirId)),XR(x.jumlah)]));
+  if(!KL.length)r4.push([XT('Belum ada pengeluaran di periode ini.',6)]);
+  r4.push([XT('TOTAL',9),XT('',9),XT('',9),XT('',9),XT('',9),XT('',9),XT('',9),XR(KT,5)]);
+  // 5 Transaksi
+  const r5=head('Daftar transaksi');r5.push(H(['No','Tanggal','Jam','Cabang','Layanan / produk','Terapis','Kasir','Nama tamu','Bayar pakai','Diskon','Total bayar']));
+  [...l].sort((p,q)=>String(p.waktu).localeCompare(String(q.waktu))).forEach((x,i)=>r5.push([XN(i+1),XT(tglAngka(x.tanggal)),XT(x.jam||''),XT(x.cabang),XT((x.items||[]).map(it=>it.nama+((+it.qty||1)>1?' ×'+it.qty:'')).join(', '),7),XT(x.terapisNama||'-'),XT(nameOf(x.kasirId)),XT(x.tamu||'-'),XT(x.metode||''),XR(x.diskon),XR(x.total)]));
+  r5.push([XT('TOTAL',9),...Array(8).fill(0).map(()=>XT('',9)),XR(R.diskon,5),XR(R.omzet,5)]);
+  return xlsxBlob([
+    {name:'Ringkasan',cols:[44,20],rows:r1},
+    {name:'Per Hari',cols:[20,11,14,18,17,14,22,13],rows:r2,freeze:5},
+    {name:'Terapis',cols:[18,11,46,18,20],rows:r3,freeze:5},
+    {name:'Pengeluaran',cols:[12,8,11,20,30,20,18,14],rows:r4,freeze:5},
+    {name:'Transaksi',cols:[6,12,8,11,40,13,16,16,12,12,14],rows:r5,freeze:5}])}
+$('#dlAll').onclick=()=>{const err=$('#dlErr');err.textContent='';try{const[a,b]=range();const blob=buatLaporanExcel(),url=URL.createObjectURL(blob),el=document.createElement('a');el.href=url;el.download=`Laporan Kula Sigar ${S.rCab.replace(' cabang','')} ${tglAngka(a).replace(/\//g,'-')} sd ${tglAngka(b).replace(/\//g,'-')}.xlsx`;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('Laporan Excel diunduh')}catch(x){err.textContent='Gagal membuat file laporan.'}};
 
 /* ---------- atur (admin) ---------- */
 function renderAtur(){

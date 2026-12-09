@@ -176,14 +176,16 @@ main{max-width:1180px;margin:0 auto;padding:16px max(4vw,12px) 40px}
     <label>Nama tamu<input id="bNama" required autocomplete="off"></label>
     <label>No. WA<input id="bHp" inputmode="tel" placeholder="08…" autocomplete="off"></label>
     <label>Tanggal<input type="date" id="bTgl" required></label>
-    <label>Jam<input type="time" id="bJam" min="10:00" max="21:00" step="900" required></label>
+    <label>Jam<input type="time" id="bJam" min="10:00" max="21:00" step="300" required></label>
     <label>Layanan<select id="bSvc" required></select></label>
     <label>Terapis<select id="bTer"></select></label>
-    <label style="grid-column:1/-1">Catatan<input id="bCat" placeholder="Misal: minta terapis perempuan" autocomplete="off"></label>
+    <p class="note" id="bSlot" style="grid-column:1/-1;margin:0"></p>
+    <label style="grid-column:1/-1">Catatan<input id="bCat" placeholder="Misal: tekanan pijat sedang" autocomplete="off"></label>
     <p class="err" id="bErr" style="grid-column:1/-1"></p>
     <div class="act" style="grid-column:1/-1"><button class="btn pri" type="submit">Simpan booking</button><button class="btn" type="button" id="bCancel">Tutup</button></div>
   </form>
   <p class="note" id="bSum"></p>
+  <div class="card jadwal"><div class="hrow"><h3 style="margin:0">Jadwal terapis</h3><span class="note">Jeda istirahat 20 menit antar tamu</span></div><div id="bBoard"></div></div>
   <div id="bList"></div>
 </section>
 
@@ -261,6 +263,11 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 .pv{font-family:"Courier New",ui-monospace,monospace;color:#111;line-height:1.35;white-space:pre}
 .pl.a1{text-align:center}.pl.a2{text-align:right}.pl.b{font-weight:800}.pl.h{transform:scaleY(1.9);transform-origin:center;margin:.5em 0}.pl.h.w{transform:none;font-size:1.9em;line-height:1.1;margin:.1em 0}
 .sobek{height:10px;margin:8px -10px -4px;background:linear-gradient(-45deg,transparent 6px,#fffef8 0) 0 0/12px 10px repeat-x,linear-gradient(45deg,transparent 6px,#fffef8 0) 0 0/12px 10px repeat-x;filter:drop-shadow(0 2px 1px rgba(0,0,0,.08))}
+.jadwal{margin:0 0 14px}.trow{display:grid;grid-template-columns:86px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:start}
+.tk{border-radius:12px;padding:6px 8px;text-align:center}.tk b{display:block;font-size:17px}.tk span{font-size:12px}
+.tk.lk{background:#e3effb;color:#164a7a}.tk.pr{background:#fbe6ef;color:#8a1f4f}
+.tsl{display:flex;flex-wrap:wrap;gap:6px}.tsl .sl{background:var(--gs);border:1px solid var(--g);border-radius:10px;padding:5px 8px;font-size:13px}.tsl .sl i{display:block;font-style:normal;font-size:11.5px;color:#a0522d}
+.tsl .kosong{color:var(--g);font-weight:700;font-size:13px;padding:6px 0}
 .dlbox{margin-bottom:16px;background:var(--gs);border-color:var(--g)}
 </style>
 <section id="t-keluar" class="tab" hidden>
@@ -306,13 +313,13 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 
 <style>
 .arow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
-.arow.t{grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) auto}
+.arow.t{grid-template-columns:minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.1fr) auto}
 .arow input,.arow select{min-height:40px;padding:6px 10px}
 .tog{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .tog[aria-pressed=true]{background:var(--gs);color:var(--gd)}
 .inl{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.1fr) auto;gap:8px;margin-top:12px}
-.inl.t{grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) auto}
-@media(max-width:520px){.arow,.inl{grid-template-columns:1fr 1fr}.arow.t,.inl.t{grid-template-columns:1fr 1fr}}
+.inl.t{grid-template-columns:minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.1fr) auto}
+@media(max-width:520px){.arow,.inl{grid-template-columns:1fr 1fr}.arow.t,.inl.t{grid-template-columns:1fr 1fr}.arow.t input[data-f=nama],.inl.t #aTn{grid-column:1/-1}}
 </style>
 <section id="t-atur" class="tab" hidden>
   <div class="grid2">
@@ -321,7 +328,7 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
     <div class="card"><h3>Produk & stok</h3><p class="note">Nama · stok (kosongkan kalau tidak dihitung) · harga · tampil di kasir. Stok berkurang otomatis saat terjual.</p><div id="aPrd"></div>
       <form class="inl" id="aPrdF"><input id="aPn" placeholder="Nama produk" required><input id="aPs" inputmode="numeric" placeholder="Stok"><input id="aPh" inputmode="numeric" placeholder="Harga" required><button class="btn pri" type="submit">Tambah</button></form></div>
     <div class="card"><h3>Terapis</h3><p class="note">Terapis aktif muncul di pilihan kasir & booking cabangnya.</p><div id="aTer"></div>
-      <form class="inl t" id="aTerF"><input id="aTn" placeholder="Nama terapis" required><select id="aTc"><option>Barabai</option><option>Tanjung</option></select><button class="btn pri" type="submit">Tambah</button></form></div>
+      <form class="inl t" id="aTerF"><input id="aTn" placeholder="Nama terapis" required><select id="aTc"><option>Barabai</option><option>Tanjung</option></select><select id="aTj" aria-label="Jenis kelamin"><option value="L">Cowok</option><option value="P">Cewek</option></select><button class="btn pri" type="submit">Tambah</button></form></div>
   </div>
 </section>
 
@@ -412,7 +419,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.18";
+const VERSION="1.0.19";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -495,8 +502,15 @@ function renderLic(){const b=$('#licBar');if(!S.ok.s){b.hidden=true;return}
 }
 
 const aktif=a=>a.filter(x=>x.aktif!==false);
-const terCab=c=>S.terapis.filter(t=>t.aktif!==false&&t.cabang===c);
-const fillTer=(sel,c,keep)=>{const v=keep??sel.value;sel.innerHTML='<option value="">— pilih terapis —</option>'+terCab(c).map(t=>`<option value="${esc(t.id)}">${esc(t.nama)}</option>`).join('');sel.value=terCab(c).some(t=>t.id===v)?v:''};
+const JK_AWAL={'joko':'L','m. noor':'L','ijay':'L','eka':'P','rahmi':'P'};
+const jkOf=t=>t.jk||JK_AWAL[String(t.nama||'').trim().toLowerCase()]||'L';
+const terCab=c=>S.terapis.filter(t=>t.aktif!==false&&t.cabang===c).sort((a,b)=>(jkOf(a)>jkOf(b)?1:jkOf(a)<jkOf(b)?-1:0)||(+a.urut||99)-(+b.urut||99)||String(a.nama).localeCompare(String(b.nama)));
+/* kode terapis: LK1, LK2, … (laki-laki) dan PR1, PR2, … (perempuan), urut per cabang */
+const kodeTer=t=>{if(!t)return'';const l=terCab(t.cabang).filter(x=>jkOf(x)===jkOf(t));const i=l.findIndex(x=>x.id===t.id);return i<0?'':(jkOf(t)==='P'?'PR':'LK')+(i+1)};
+const labelTer=t=>t?(kodeTer(t)?kodeTer(t)+' · ':'')+t.nama:'';
+const fillTer=(sel,c,keep,bebas)=>{const v=keep??sel.value,l=terCab(c),grp=(jk,lbl)=>{const g=l.filter(t=>jkOf(t)===jk);return g.length?`<optgroup label="${lbl}">`+g.map(t=>`<option value="${esc(t.id)}">${esc(labelTer(t))}</option>`).join('')+'</optgroup>':''};
+  sel.innerHTML=(bebas?'<option value="">Bebas (terapis mana saja)</option><option value="*L">Bebas, terapis cowok (LK)</option><option value="*P">Bebas, terapis cewek (PR)</option>':'<option value="">— pilih terapis —</option>')+grp('L','Terapis cowok (LK)')+grp('P','Terapis cewek (PR)');
+  sel.value=l.some(t=>t.id===v)||(bebas&&/^\*[LP]$/.test(v))?v:''};
 const shiftDoc=(c,d,n)=>S.tutup.find(x=>x.cabang===c&&x.tanggal===d&&(n===1?x.shift===1:x.shift!==1));
 const closedDoc=(c,d)=>shiftDoc(c,d,2);/* hari dianggap tutup kalau Shift 2 (akhir hari) sudah ditutup */
 const jamOf=w=>w?new Date(w).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':'):'';
@@ -667,22 +681,44 @@ function renderToday(){const t=today(),l=S.trx.filter(x=>x.tanggal===t&&x.cabang
 
 $('#todayList').onclick=e=>{const b=e.target.closest('[data-nota]');if(!b)return;const x=S.trx.find(t=>t.id===b.dataset.nota);if(x)showNota(x)};
 /* ---------- booking ---------- */
+const JEDA=20;/* menit istirahat terapis setelah selesai memijat */
+const fmtMin=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const bkAktif=(tgl,terId)=>S.booking.filter(b=>b.cabang===S.cabang&&b.tanggal===tgl&&b.terapisId===terId&&b.status!=='batal'&&b.status!=='selesai');
+const bentrok=(terId,tgl,st,dur)=>bkAktif(tgl,terId).find(b=>{const bs=toMin(b.jam),be=bs+(+b.durasi||60);return st<be+JEDA&&bs<st+dur+JEDA});
+function jamKosong(terId,tgl,dari,dur){let t=dari;for(let k=0;k<40;k++){const b=bentrok(terId,tgl,t,dur);if(!b)return t+dur<=1320?t:null;t=toMin(b.jam)+(+b.durasi||60)+JEDA}return null}
+function cekSlot(){const el=$('#bSlot');if(!el)return;const l=S.layanan.find(x=>x.id===$('#bSvc').value),jam=$('#bJam').value,tgl=$('#bTgl').value,v=$('#bTer').value;if(!l||!jam||!tgl){el.textContent='';return}
+  const dur=+l.durasi||60,st=toMin(jam);
+  const kand=v&&!v.startsWith('*')?terCab(S.cabang).filter(t=>t.id===v):terCab(S.cabang).filter(t=>!v||jkOf(t)===v[1]);
+  const free=kand.filter(t=>!bentrok(t.id,tgl,st,dur));
+  el.innerHTML=`Selesai jam <b>${fmtMin(st+dur)}</b>, terapis istirahat sampai ${fmtMin(st+dur+JEDA)}. `+(free.length?`<span style="color:var(--g);font-weight:700">Kosong: ${free.map(t=>esc(kodeTer(t)||t.nama)).join(', ')}</span>`:'<span style="color:var(--red);font-weight:700">Tidak ada terapis kosong di jam ini.</span>')}
+['#bSvc','#bJam','#bTgl','#bTer'].forEach(x=>$(x).addEventListener('change',cekSlot));$('#bJam').addEventListener('input',cekSlot);
+function renderBoard(){const el=$('#bBoard');if(!el)return;const ts=terCab(S.cabang);
+  if(!ts.length){el.innerHTML='<p class="empty">Belum ada terapis di cabang ini.</p>';return}
+  el.innerHTML=ts.map(t=>{const bs=bkAktif(S.bDate,t.id).sort((a,b)=>a.jam.localeCompare(b.jam));
+    const blok=bs.map(b=>{const s0=toMin(b.jam),e0=s0+(+b.durasi||60);return`<span class="sl"><b>${esc(b.jam)}–${fmtMin(e0)}</b> ${esc(b.nama)}<i>istirahat s/d ${fmtMin(e0+JEDA)}</i></span>`}).join('');
+    return`<div class="trow"><div class="tk ${jkOf(t)==='P'?'pr':'lk'}"><b>${esc(kodeTer(t))}</b><span>${esc(t.nama)}</span></div><div class="tsl">${blok||'<span class="kosong">Kosong seharian</span>'}</div></div>`}).join('')}
+
 const setBDate=v=>{S.bDate=v;$('#bDate').value=v;renderBook()};
 $('#bDate').onchange=e=>setBDate(e.target.value||today());
 $('#bPrev').onclick=()=>setBDate(addDays(S.bDate,-1));$('#bNext').onclick=()=>setBDate(addDays(S.bDate,1));
 $('#bAdd').onclick=()=>{$('#bForm').hidden=false;$('#bTgl').value=S.bDate;$('#bErr').textContent='';fillBForm();$('#bNama').focus()};
 $('#bCancel').onclick=()=>{$('#bForm').hidden=true};
-function fillBForm(){const s=$('#bSvc'),v=s.value;s.innerHTML=aktif(S.layanan).map(l=>`<option value="${esc(l.id)}">${esc(l.nama)} · ${rp(l.harga)}</option>`).join('');if(v)s.value=v;fillTer($('#bTer'),S.cabang)}
+function fillBForm(){const s=$('#bSvc'),v=s.value;s.innerHTML=aktif(S.layanan).map(l=>`<option value="${esc(l.id)}">${esc(l.nama)} · ${rp(l.harga)}</option>`).join('');if(v)s.value=v;fillTer($('#bTer'),S.cabang,undefined,true);cekSlot()}
 $('#bForm').onsubmit=async e=>{e.preventDefault();const err=$('#bErr');err.textContent='';
   const l=S.layanan.find(x=>x.id===$('#bSvc').value);if(!l){err.textContent='Pilih layanan.';return}
-  const terId=$('#bTer').value,ter=S.terapis.find(t=>t.id===terId),tgl=$('#bTgl').value,jam=$('#bJam').value;
+  let terId=$('#bTer').value;const tgl=$('#bTgl').value,jam=$('#bJam').value;
   if(!tgl||!jam){err.textContent='Isi tanggal dan jam.';return}
   const dur=+l.durasi||60,st=toMin(jam);
   if(st<600||st+dur>1320){err.textContent='Di luar jam buka (10.00–22.00 WITA).';return}
-  if(terId){const b=S.booking.find(b=>b.cabang===S.cabang&&b.tanggal===tgl&&b.terapisId===terId&&b.status!=='batal'&&b.status!=='selesai'&&st<toMin(b.jam)+(+b.durasi||60)&&toMin(b.jam)<st+dur);
-    if(b){err.textContent=`${ter?ter.nama:'Terapis'} sudah ada booking jam ${b.jam} (${b.nama}). Pilih jam atau terapis lain.`;return}}
-  const d={cabang:S.cabang,tanggal:tgl,jam,nama:$('#bNama').value.trim(),hp:$('#bHp').value.trim(),layananId:l.id,layananNama:l.nama,harga:+l.harga||0,durasi:dur,terapisId:terId,terapisNama:ter?ter.nama:'',catatan:$('#bCat').value.trim(),status:'dipesan',dibuat:new Date().toISOString(),kasirId:S.me};
-  try{await S.db.collection('booking').doc(uid('B')).set(d);$('#bForm').reset();$('#bForm').hidden=true;setBDate(tgl);toast('Booking tersimpan')}catch(x){err.textContent='Gagal menyimpan booking. Periksa internet atau masa langganan.'}
+  let pref='',info='';
+  if(/^\*[LP]$/.test(terId)){pref=terId[1];const kand=terCab(S.cabang).filter(t=>jkOf(t)===pref);const bebas=kand.find(t=>!bentrok(t.id,tgl,st,dur));
+    if(!bebas){const nx=kand.map(t=>[t,jamKosong(t.id,tgl,st,dur)]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1])[0];err.textContent=`Semua terapis ${pref==='P'?'cewek':'cowok'} sedang ada booking/istirahat jam ${jam}.`+(nx?` Paling cepat jam ${fmtMin(nx[1])} (${labelTer(nx[0])}).`:'');return}
+    terId=bebas.id;info=` · dipilihkan ${labelTer(bebas)}`}
+  const ter=S.terapis.find(t=>t.id===terId);
+  if(terId){const b=bentrok(terId,tgl,st,dur);
+    if(b){const nx=jamKosong(terId,tgl,st,dur);err.textContent=`${labelTer(ter)} ada booking ${b.jam}–${fmtMin(toMin(b.jam)+(+b.durasi||60))} (${b.nama}) + istirahat ${JEDA} menit.`+(nx!=null?` Bisa mulai jam ${fmtMin(nx)}.`:' Pilih terapis lain.');return}}
+  const d={cabang:S.cabang,tanggal:tgl,jam,nama:$('#bNama').value.trim(),hp:$('#bHp').value.trim(),layananId:l.id,layananNama:l.nama,harga:+l.harga||0,durasi:dur,terapisId:terId,terapisNama:ter?ter.nama:'',terapisKode:ter?kodeTer(ter):'',pref,catatan:$('#bCat').value.trim(),status:'dipesan',dibuat:new Date().toISOString(),kasirId:S.me};
+  try{await S.db.collection('booking').doc(uid('B')).set(d);$('#bForm').reset();$('#bForm').hidden=true;setBDate(tgl);toast('Booking tersimpan'+info)}catch(x){err.textContent='Gagal menyimpan booking. Periksa internet atau masa langganan.'}
 };
 $('#bList').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const bk=S.booking.find(x=>x.id===b.dataset.id);if(!bk||!S.db)return;
   if(b.dataset.a==='bayar'){S.cart=[{id:bk.layananId,jenis:'layanan',nama:bk.layananNama,harga:+bk.harga||0,durasi:+bk.durasi||0,qty:1}];S.bookingId=bk.id;$('#kNama').value=bk.nama||'';$('#kHp').value=bk.hp||'';
@@ -690,9 +726,9 @@ $('#bList').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;
   try{await S.db.collection('booking').doc(bk.id).update({status:b.dataset.a})}catch(x){toast('Gagal mengubah status')}};
 function renderBook(){
   const l=S.booking.filter(b=>b.tanggal===S.bDate&&b.cabang===S.cabang).sort((a,b)=>a.jam.localeCompare(b.jam));
-  $('#bSum').textContent=`${tglID(S.bDate)} · Cabang ${S.cabang} · ${l.filter(b=>b.status!=='batal').length} booking`;
-  $('#bList').innerHTML=l.length?l.map(b=>{const wa=waNum(b.hp);const msg=`Halo ${b.nama}, booking Anda di Rumah Pijat KULA SIGAR ${b.cabang} sudah kami catat: ${tglID(b.tanggal)} jam ${b.jam}, ${b.layananNama}${b.terapisNama?' bersama terapis '+b.terapisNama:''}. Sampai jumpa! 🙏`;
-    return `<div class="bk ${b.status==='batal'?'batal':''}"><div class="jam">${esc(b.jam)}<small>${esc(b.durasi)} mnt</small></div><div><div class="who">${esc(b.nama)}<span class="sts s-${esc(b.status)}">${esc(b.status)}</span></div><div class="det">${esc(b.layananNama)} · ${rp(b.harga)} · ${esc(b.terapisNama||'Terapis bebas')}${b.catatan?' · '+esc(b.catatan):''}</div>
+  $('#bSum').textContent=`${tglID(S.bDate)} · Cabang ${S.cabang} · ${l.filter(b=>b.status!=='batal').length} booking`;renderBoard();
+  $('#bList').innerHTML=l.length?l.map(b=>{const wa=waNum(b.hp);const msg=`Halo ${b.nama}, booking Anda di Rumah Pijat KULA SIGAR ${b.cabang} sudah kami catat: ${tglID(b.tanggal)} jam ${b.jam}, ${b.layananNama}${b.terapisNama?' bersama terapis '+b.terapisNama+(b.terapisKode?' ('+b.terapisKode+')':''):''}. Sampai jumpa! 🙏`;
+    return `<div class="bk ${b.status==='batal'?'batal':''}"><div class="jam">${esc(b.jam)}<small>${esc(b.durasi)} mnt</small></div><div><div class="who">${esc(b.nama)}<span class="sts s-${esc(b.status)}">${esc(b.status)}</span></div><div class="det">${esc(b.layananNama)} · ${rp(b.harga)} · ${esc(b.terapisNama?(b.terapisKode?b.terapisKode+' · ':'')+b.terapisNama:'Terapis bebas')} · selesai ${fmtMin(toMin(b.jam)+(+b.durasi||60))}${b.catatan?' · '+esc(b.catatan):''}</div>
     <div class="acts">${b.status==='dipesan'?`<button class="btn" data-a="datang" data-id="${esc(b.id)}">Tamu datang</button>`:''}${b.status==='dipesan'||b.status==='datang'?`<button class="btn pri" data-a="bayar" data-id="${esc(b.id)}">Bayar</button><button class="btn" data-a="batal" data-id="${esc(b.id)}">Batalkan</button>`:''}${wa&&b.status!=='batal'?`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WA konfirmasi</a>`:''}</div></div></div>`}).join(''):`<p class="empty">${S.ok.b?'Belum ada booking di hari ini.':'Memuat…'}</p>`;
 }
 
@@ -952,7 +988,7 @@ function renderAtur(){
   const dis=S.admin?'':'disabled';
   $('#aSvc').innerHTML=S.layanan.length?S.layanan.map(l=>`<div class="arow" data-id="${esc(l.id)}" data-col="layanan"><input data-f="nama" value="${esc(l.nama)}" aria-label="Nama" ${dis}><input data-f="durasi" inputmode="numeric" value="${esc(l.durasi||'')}" aria-label="Menit" ${dis}><input data-f="harga" inputmode="numeric" value="${esc(l.harga)}" aria-label="Harga" ${dis}><button class="tog" data-tog aria-pressed="${l.aktif!==false}" ${dis}>${l.aktif!==false?'Tampil':'Sembunyi'}</button></div>`).join(''):'<p class="empty">Belum ada layanan.</p>';
   $('#aPrd').innerHTML=S.produk.length?S.produk.map(p=>`<div class="arow" data-id="${esc(p.id)}" data-col="produk"><input data-f="nama" value="${esc(p.nama)}" aria-label="Nama" ${dis}><input data-f="stok" inputmode="numeric" value="${typeof p.stok==='number'?esc(p.stok):''}" placeholder="—" aria-label="Stok" ${dis}><input data-f="harga" inputmode="numeric" value="${esc(p.harga)}" aria-label="Harga" ${dis}><button class="tog" data-tog aria-pressed="${p.aktif!==false}" ${dis}>${p.aktif!==false?'Tampil':'Sembunyi'}</button></div>`).join(''):'<p class="empty">Belum ada produk.</p>';
-  $('#aTer').innerHTML=S.terapis.length?S.terapis.map(t=>`<div class="arow t" data-id="${esc(t.id)}" data-col="terapis"><input data-f="nama" value="${esc(t.nama)}" aria-label="Nama" ${dis}><select data-f="cabang" aria-label="Cabang" ${dis}><option ${t.cabang==='Barabai'?'selected':''}>Barabai</option><option ${t.cabang==='Tanjung'?'selected':''}>Tanjung</option></select><button class="tog" data-tog aria-pressed="${t.aktif!==false}" ${dis}>${t.aktif!==false?'Aktif':'Nonaktif'}</button></div>`).join(''):'<p class="empty">Belum ada terapis. Tambahkan di bawah.</p>';
+  $('#aTer').innerHTML=S.terapis.length?S.terapis.map(t=>`<div class="arow t" data-id="${esc(t.id)}" data-col="terapis"><input data-f="nama" value="${esc(t.nama)}" aria-label="Nama" ${dis}><select data-f="cabang" aria-label="Cabang" ${dis}><option ${t.cabang==='Barabai'?'selected':''}>Barabai</option><option ${t.cabang==='Tanjung'?'selected':''}>Tanjung</option></select><select data-f="jk" aria-label="Jenis kelamin" ${dis}><option value="L" ${jkOf(t)==='L'?'selected':''}>Cowok${t.aktif!==false&&kodeTer(t)&&jkOf(t)==='L'?' ('+kodeTer(t)+')':''}</option><option value="P" ${jkOf(t)==='P'?'selected':''}>Cewek${t.aktif!==false&&kodeTer(t)&&jkOf(t)==='P'?' ('+kodeTer(t)+')':''}</option></select><button class="tog" data-tog aria-pressed="${t.aktif!==false}" ${dis}>${t.aktif!==false?'Aktif':'Nonaktif'}</button></div>`).join(''):'<p class="empty">Belum ada terapis. Tambahkan di bawah.</p>';
 }
 const upd=async(col,id,data)=>{if(!S.db)return;try{await S.db.collection(col).doc(id).update(data);toast('Tersimpan')}catch(x){toast('Gagal menyimpan')}};
 $('#t-atur').addEventListener('change',e=>{const f=e.target.dataset.f,row=e.target.closest('[data-col]');if(!f||!row)return;let v=e.target.value.trim();
@@ -961,7 +997,7 @@ $('#t-atur').addEventListener('click',e=>{const b=e.target.closest('[data-tog]')
 const add=async(col,d,form)=>{if(!S.db||!d.nama)return;try{await S.db.collection(col).doc(uid(col[0].toUpperCase())).set(d);form.reset();toast('Ditambahkan')}catch(x){toast('Gagal menambah')}};
 $('#aSvcF').onsubmit=e=>{e.preventDefault();add('layanan',{nama:$('#aSn').value.trim(),durasi:num($('#aSd').value),harga:num($('#aSh').value),aktif:true,urut:S.layanan.length+1},e.target)};
 $('#aPrdF').onsubmit=e=>{e.preventDefault();const d={nama:$('#aPn').value.trim(),harga:num($('#aPh').value),aktif:true};if($('#aPs').value.trim()!=='')d.stok=num($('#aPs').value);add('produk',d,e.target)};
-$('#aTerF').onsubmit=e=>{e.preventDefault();add('terapis',{nama:$('#aTn').value.trim(),cabang:$('#aTc').value,aktif:true},e.target);$('#aTc').value='Barabai'};
+$('#aTerF').onsubmit=e=>{e.preventDefault();add('terapis',{nama:$('#aTn').value.trim(),cabang:$('#aTc').value,jk:$('#aTj').value,aktif:true,urut:S.terapis.length+1},e.target);$('#aTc').value='Barabai'};
 
 /* ---------- akun (admin) ---------- */
 $('#uF').onsubmit=async e=>{e.preventDefault();const err=$('#uErr');err.textContent='';
@@ -1037,7 +1073,8 @@ $('#seedBtn').onclick=async()=>{const L=[['Urut Singkal / Full Body 60 menit',60
     const sisa=T.filter(n=>!ada(n));let nG=0;
     const contoh=S.terapis.filter(t=>/^\s*terapis\s*\d+\s*$/i.test(t.nama)).sort((a,b)=>parseInt(a.nama.replace(/\D/g,''))-parseInt(b.nama.replace(/\D/g,'')));
     for(const t of contoh){const nama=sisa.shift();if(nama){await updateDoc(doc(fs,'terapis',t.id),{nama,cabang:'Barabai',aktif:true,urut:T.indexOf(nama)+1});nG++}else{await updateDoc(doc(fs,'terapis',t.id),{aktif:false})}}
-    for(const nama of sisa){await setDoc(doc(fs,'terapis','TB'+(T.indexOf(nama)+1)),{nama,cabang:'Barabai',aktif:true,urut:T.indexOf(nama)+1});nT++}
+    for(const nama of sisa){await setDoc(doc(fs,'terapis','TB'+(T.indexOf(nama)+1)),{nama,cabang:'Barabai',aktif:true,urut:T.indexOf(nama)+1,jk:JK_AWAL[nama.toLowerCase()]});nT++}
+    for(const t of S.terapis){const j=JK_AWAL[String(t.nama).trim().toLowerCase()];if(j&&!t.jk)await updateDoc(doc(fs,'terapis',t.id),{jk:j})}
     toast(`Selesai: ${nL} layanan, ${nG} terapis contoh diganti, ${nT} terapis ditambahkan`)}catch(x){toast('Gagal mengisi data awal')}};
 function autoSeed(){if(S.autoSeeded||!S.admin||!S.ok.l||!S.ok.t)return;const real=['joko','m. noor','ijay','eka','rahmi'];
   const contoh=S.terapis.some(t=>/^\s*terapis\s*\d+\s*$/i.test(t.nama)),adaAsli=S.terapis.some(t=>real.includes(String(t.nama).trim().toLowerCase()));

@@ -1,5 +1,5 @@
 {
- "versi": "1.0.18",
+ "versi": "1.0.19",
  "tanggal": "2026-12-09",
- "catatan": "Kasir keluar otomatis setelah tutup shift, kasir berikutnya login sendiri. Akun siap pakai: kasir1.barabai & kasir2.barabai."
+ "catatan": "Terapis cowok/cewek (kode LK1–LK3, PR1–PR2), jadwal terapis di Booking, jeda istirahat 20 menit antar booking."
 }

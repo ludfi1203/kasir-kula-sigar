@@ -178,7 +178,12 @@ main{max-width:1180px;margin:0 auto;padding:16px max(4vw,12px) 40px}
     <label>Tanggal<input type="date" id="bTgl" required></label>
     <label>Jam<input type="time" id="bJam" min="10:00" max="21:00" step="300" required></label>
     <label>Layanan<select id="bSvc" required></select></label>
-    <label>Terapis<select id="bTer"></select></label>
+    <div style="grid-column:1/-1"><div class="note" style="margin:0 0 6px">Terapis <span id="bTerPick" style="font-weight:800;color:var(--g)"></span></div>
+      <select id="bTer" hidden aria-hidden="true" tabindex="-1"></select>
+      <div class="tchips" id="bTerA"></div>
+      <button type="button" class="tbebas" id="bBebasBtn" aria-expanded="false">Terapis bebas (LK / PR) ▾</button>
+      <div class="tchips" id="bTerB" hidden></div>
+      <p class="note" style="margin:4px 0 0">Tombol abu-abu = terapis masih memijat / istirahat di jam itu.</p></div>
     <p class="note" id="bSlot" style="grid-column:1/-1;margin:0"></p>
     <label style="grid-column:1/-1">Catatan<input id="bCat" placeholder="Misal: tekanan pijat sedang" autocomplete="off"></label>
     <p class="err" id="bErr" style="grid-column:1/-1"></p>
@@ -268,6 +273,13 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 .tk.lk{background:#e3effb;color:#164a7a}.tk.pr{background:#fbe6ef;color:#8a1f4f}
 .tsl{display:flex;flex-wrap:wrap;gap:6px}.tsl .sl{background:var(--gs);border:1px solid var(--g);border-radius:10px;padding:5px 8px;font-size:13px}.tsl .sl i{display:block;font-style:normal;font-size:11.5px;color:#a0522d}
 .tsl .kosong{color:var(--g);font-weight:700;font-size:13px;padding:6px 0}
+.tchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:0 0 8px}
+.tc{border:2px solid var(--line);border-radius:12px;background:var(--card);padding:8px 6px;cursor:pointer;min-height:56px;text-align:center}
+.tc b{display:block;font-size:15px}.tc span{font-size:11.5px;color:#667}
+.tc.lk{border-left:6px solid #5b9bd5}.tc.pr{border-left:6px solid #e07aa5}
+.tc[aria-pressed="true"]{border-color:var(--g);background:var(--gs);box-shadow:0 0 0 2px var(--g) inset}
+.tc:disabled{opacity:.45;cursor:not-allowed;background:#eee;filter:grayscale(1)}.tc:disabled span{color:#b00}
+.tbebas{width:100%;border:2px dashed var(--g);background:none;color:var(--g);font-weight:800;border-radius:12px;min-height:46px;margin:0 0 8px;cursor:pointer}
 .dlbox{margin-bottom:16px;background:var(--gs);border-color:var(--g)}
 </style>
 <section id="t-keluar" class="tab" hidden>
@@ -419,7 +431,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.21";
+const VERSION="1.0.22";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -693,7 +705,18 @@ function cekSlot(){const el=$('#bSlot');if(!el)return;const l=S.layanan.find(x=>
   const kand=v&&!v.startsWith('*')?terCab(S.cabang).filter(t=>t.id===v):terCab(S.cabang).filter(t=>!v||jkOf(t)===v[1]);
   const free=kand.filter(t=>!bentrok(t.id,tgl,st,dur));
   el.innerHTML=`Selesai jam <b>${fmtMin(st+dur)}</b>, terapis istirahat sampai ${fmtMin(st+dur+JEDA)}. `+(free.length?`<span style="color:var(--g);font-weight:700">Kosong: ${free.map(t=>esc(t.nama)).join(', ')}</span>`:'<span style="color:var(--red);font-weight:700">Tidak ada terapis kosong di jam ini.</span>')}
-['#bSvc','#bJam','#bTgl','#bTer'].forEach(x=>$(x).addEventListener('change',cekSlot));$('#bJam').addEventListener('input',cekSlot);
+['#bSvc','#bJam','#bTgl','#bTer'].forEach(x=>$(x).addEventListener('change',()=>{cekSlot();renderTerChips()}));$('#bJam').addEventListener('input',()=>{cekSlot();renderTerChips()});
+function renderTerChips(){const A=$('#bTerA');if(!A)return;const l=S.layanan.find(x=>x.id===$('#bSvc').value),jam=$('#bJam').value,tgl=$('#bTgl').value,dur=l?+l.durasi||60:60,st=jam?toMin(jam):null;
+  const sel=$('#bTer');let v=sel.value;const ts=terCab(S.cabang);
+  const sibuk=t=>{if(st==null||!tgl)return null;return bentrok(t.id,tgl,st,dur)};
+  if(v&&!v.startsWith('*')){const t=ts.find(x=>x.id===v);if(!t||sibuk(t)){v='';sel.value=''}}
+  const chip=t=>{const b=sibuk(t),e=b?toMin(b.jam)+(+b.durasi||60):0;return`<button type="button" class="tc ${jkOf(t)==='P'?'pr':'lk'}" data-ter="${esc(t.id)}" aria-pressed="${t.id===v}" ${b?'disabled':''}><b>${esc(t.nama)}</b><span>${b?`bisa lagi ${fmtMin(e+JEDA)}`:jkOf(t)==='P'?'Cewek':'Cowok'}</span></button>`};
+  A.innerHTML=ts.filter(t=>!khususBk(t)).map(chip).join('')||'<p class="empty">Belum ada terapis.</p>';
+  $('#bTerB').innerHTML=ts.filter(khususBk).map(chip).join('');
+  const pilih=ts.find(t=>t.id===v);$('#bTerPick').textContent=pilih?'· dipilih: '+pilih.nama:'· belum dipilih';
+  if(pilih&&khususBk(pilih)){$('#bTerB').hidden=false;$('#bBebasBtn').setAttribute('aria-expanded','true')}}
+$('#bBebasBtn').onclick=()=>{const B=$('#bTerB');B.hidden=!B.hidden;$('#bBebasBtn').setAttribute('aria-expanded',String(!B.hidden));$('#bBebasBtn').textContent=B.hidden?'Terapis bebas (LK / PR) ▾':'Terapis bebas (LK / PR) ▴'};
+['#bTerA','#bTerB'].forEach(x=>$(x).onclick=e=>{const b=e.target.closest('[data-ter]');if(!b||b.disabled)return;const sel=$('#bTer');sel.value=sel.value===b.dataset.ter?'':b.dataset.ter;cekSlot();renderTerChips()});
 function renderBoard(){const el=$('#bBoard');if(!el)return;const ts=terCab(S.cabang);
   if(!ts.length){el.innerHTML='<p class="empty">Belum ada terapis di cabang ini.</p>';return}
   el.innerHTML=ts.map(t=>{const bs=bkAktif(S.bDate,t.id).sort((a,b)=>a.jam.localeCompare(b.jam));
@@ -705,7 +728,7 @@ $('#bDate').onchange=e=>setBDate(e.target.value||today());
 $('#bPrev').onclick=()=>setBDate(addDays(S.bDate,-1));$('#bNext').onclick=()=>setBDate(addDays(S.bDate,1));
 $('#bAdd').onclick=()=>{$('#bForm').hidden=false;$('#bTgl').value=S.bDate;$('#bErr').textContent='';fillBForm();$('#bNama').focus()};
 $('#bCancel').onclick=()=>{$('#bForm').hidden=true};
-function fillBForm(){const s=$('#bSvc'),v=s.value;s.innerHTML=aktif(S.layanan).map(l=>`<option value="${esc(l.id)}">${esc(l.nama)} · ${rp(l.harga)}</option>`).join('');if(v)s.value=v;fillTer($('#bTer'),S.cabang,undefined,true);cekSlot()}
+function fillBForm(){const s=$('#bSvc'),v=s.value;s.innerHTML=aktif(S.layanan).map(l=>`<option value="${esc(l.id)}">${esc(l.nama)} · ${rp(l.harga)}</option>`).join('');if(v)s.value=v;fillTer($('#bTer'),S.cabang,undefined,true);cekSlot();renderTerChips()}
 $('#bForm').onsubmit=async e=>{e.preventDefault();const err=$('#bErr');err.textContent='';
   const l=S.layanan.find(x=>x.id===$('#bSvc').value);if(!l){err.textContent='Pilih layanan.';return}
   let terId=$('#bTer').value;const tgl=$('#bTgl').value,jam=$('#bJam').value;

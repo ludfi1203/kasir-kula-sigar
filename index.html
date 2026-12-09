@@ -55,6 +55,7 @@ h2{font-size:20px;margin:0 0 10px}h3{font-size:16px;margin:0 0 10px}
 <section class="login" id="loginView">
   <form id="loginF">
     <div class="lg"><img src="icon-192.png" width="48" height="48" alt="" style="border-radius:12px"><div><b>KULA SIGAR</b><small>Kasir & Reservasi Rumah Pijat</small></div></div>
+    <div id="lInfo" class="closed" hidden style="margin-bottom:12px;text-align:center"></div>
     <label>Username atau email<input id="lUser" autocomplete="username" autocapitalize="none" required></label>
     <label>Password<input id="lPass" type="password" autocomplete="current-password" required></label>
     <button class="btn pri big" type="submit" id="lBtn">Masuk</button>
@@ -398,6 +399,7 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
   <p class="note" id="qrisNote">Cek notifikasi uang masuk sebelum menekan "Sudah dibayar".</p>
   <button class="btn" id="qrisAlt" style="margin:0 0 10px;font-size:13px;min-height:36px">Aplikasi tamu menolak? Pakai QRIS cetak (tulis manual)</button>
   <div class="chips" style="justify-content:center"><button class="btn pri" id="qrisPaid">Sudah dibayar, simpan</button><button class="btn" id="qrisClose">Tutup</button></div></div></div>
+<div class="ov" id="loOv" hidden style="z-index:45"><div class="nota" id="loBox" role="dialog" aria-modal="true" aria-label="Shift ditutup" style="max-width:400px;text-align:center"></div></div>
 <div class="ov" id="pvOv" hidden style="z-index:35"><div class="nota" id="pvBox" role="dialog" aria-modal="true" aria-label="Pratinjau struk" style="max-width:440px;text-align:center"></div></div>
 <div class="ov" id="prnOv" hidden style="z-index:40"><div class="nota" id="prnBox" role="dialog" aria-modal="true" aria-label="Pengaturan printer" style="max-width:420px"></div></div>
 <div class="ov" id="ov" hidden><div class="nota" id="nota" role="dialog" aria-modal="true" aria-label="Nota pembayaran"></div></div>
@@ -410,7 +412,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.17";
+const VERSION="1.0.18";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -450,12 +452,15 @@ cekVersi();setInterval(cekVersi,10*60*1000);document.addEventListener('visibilit
 
 /* ---------- login ---------- */
 const toEmail=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:`${u}@${USER_DOMAIN}`};
+$('#loginF').addEventListener('submit',()=>{try{sessionStorage.removeItem('ks_lmsg')}catch(e){}});
 $('#loginF').onsubmit=async e=>{e.preventDefault();const err=$('#lErr');err.textContent='';$('#lBtn').disabled=true;
   try{await signInWithEmailAndPassword(auth,toEmail($('#lUser').value),$('#lPass').value);$('#lPass').value=''}
   catch(x){err.textContent=/network/i.test(x.code||'')?'Tidak ada internet. Coba lagi.':'Username atau password salah.'}
   $('#lBtn').disabled=false};
-$('#logout').onclick=async()=>{S.unsub.forEach(f=>{try{f()}catch(e){}});S.unsub=[];await signOut(auth)};
-onAuthStateChanged(auth,async u=>{
+$('#logout').onclick=async()=>{['#cModal','#cFisik','#cCat'].forEach(x=>{const e=$(x);if(e)e.value=''});S.cShift=0;S.cShiftKey='';S.unsub.forEach(f=>{try{f()}catch(e){}});S.unsub=[];await signOut(auth)};
+function infoLogin(){let m='';try{m=sessionStorage.getItem('ks_lmsg')||''}catch(e){}const el=$('#lInfo');if(el){el.hidden=!m;el.textContent=m}}
+infoLogin();
+onAuthStateChanged(auth,async u=>{infoLogin();
   if(!u){$('#loginView').hidden=false;$('#appView').hidden=true;S.db=null;return}
   S.me=u.uid;S.dev=(u.email||'').toLowerCase()===DEV_EMAIL.toLowerCase();
   if(!S.dev){let d=null;try{const s=await getDoc(doc(fs,'users',u.uid));d=s.exists()?s.data():null}catch(e){}
@@ -721,6 +726,16 @@ function bagiShift(list,c,d,n){const s1=shiftDoc(c,d,1),cut=s1&&s1.waktu;
   if(n===1)return cut?list.filter(x=>String(x.waktu)<=cut):list;
   return cut?list.filter(x=>String(x.waktu)>cut):list}
 $('#cShift').onclick=e=>{const b=e.target.closest('[data-sh]');if(!b)return;S.cShift=+b.dataset.sh;S.cModalSet='';$('#cModal').value='';renderTutup()};
+function keluarOtomatis(cl){const n=cl.shift,detik=20;let t=detik;
+  $('#loBox').innerHTML=`<h3 style="margin:0 0 6px">✓ Shift ${n} sudah ditutup</h3><p style="margin:0 0 4px">Terima kasih, ${esc(nameOf(S.me))}.</p><p class="note" style="margin:0 0 12px">Kirim laporan ke owner dulu. Akun kamu keluar otomatis dalam <b id="loT">${t}</b> detik${n===1?' supaya kasir Shift 2 bisa masuk':''}.</p>
+    <a class="btn wa big" style="width:100%;margin-bottom:8px" href="https://wa.me/?text=${encodeURIComponent(waTutup(cl))}" target="_blank" rel="noopener">Kirim laporan ke WA owner</a>
+    <button class="btn pri big" id="loNow" style="width:100%">Keluar sekarang</button>`;
+  $('#loOv').hidden=false;
+  const pesan=n===1?`Shift 1 ditutup oleh ${nameOf(S.me)} (${jamOf(cl.waktu)}). Kasir Shift 2 silakan masuk.`:`Kasir hari ini sudah ditutup (Shift 2, ${jamOf(cl.waktu)}). Sampai besok!`;
+  const keluar=async()=>{clearInterval(iv);$('#loOv').hidden=true;try{sessionStorage.setItem('ks_lmsg',pesan)}catch(e){}$('#lUser').value='';$('#lPass').value='';$('#logout').click()};
+  const iv=setInterval(()=>{t--;const e=$('#loT');if(e)e.textContent=t;if(t<=0)keluar()},1000);
+  $('#loNow').onclick=keluar}
+function waTutup(cl){const n=cl.shift===1?1:2,s1=shiftDoc(cl.cabang,cl.tanggal,1);return `*Tutup Kasir KULA SIGAR ${cl.cabang} · Shift ${n}*\n${tglID(cl.tanggal)}\nKasir: ${nameOf(cl.oleh)} (ditutup ${jamOf(cl.waktu)})\n\nTransaksi: ${cl.jumlah}\nTotal: ${rp(cl.omzet)}\n`+METODE.map(m=>`${m}: ${rp((cl.metode||{})[m])}`).join('\n')+`${cl.keluar?'\nPengeluaran dari laci: −'+rp(cl.keluar):''}\n\nModal awal: ${rp(cl.modal)}\nSeharusnya di laci: ${rp(cl.harus)}\nDihitung: ${rp(cl.fisik)}\nSelisih: ${rp(cl.selisih)}${cl.catatan?'\nCatatan: '+cl.catatan:''}`+(n===2&&s1?`\n\n*Total hari ini (Shift 1 + 2): ${rp((+s1.omzet||0)+(+cl.omzet||0))}*`:'')}
 async function renderTutup(){
   const c=S.cabang,d=S.cDate;$('#cInfo').textContent=`${tglID(d)} · Cabang ${c}`;
   const s1=shiftDoc(c,d,1),s2=shiftDoc(c,d,2);
@@ -739,7 +754,7 @@ async function renderTutup(){
   $('#cSimpan').textContent=n===1?'Tutup Shift 1 (serah terima)':'Tutup Shift 2 (tutup hari ini)';
   if(!cl&&n===2&&s1&&$('#cModal').value===''&&S.cModalSet!==c+d){$('#cModal').value=String(s1.fisik||0);S.cModalSet=c+d}
   $('#cModalN').textContent=n===2&&s1?`Diisi otomatis dari uang yang dihitung Shift 1 (${rp(s1.fisik)}). Ubah kalau sebagian uang sudah disetor ke owner.`:n===2?'Tips: tutup Shift 1 dulu saat serah terima, supaya uang tiap kasir terpisah.':'';
-  if(cl){const wa=`*Tutup Kasir KULA SIGAR ${cl.cabang} · Shift ${n}*\n${tglID(cl.tanggal)}\nKasir: ${nameOf(cl.oleh)} (ditutup ${jamOf(cl.waktu)})\n\nTransaksi: ${cl.jumlah}\nTotal: ${rp(cl.omzet)}\n`+METODE.map(m=>`${m}: ${rp((cl.metode||{})[m])}`).join('\n')+`${cl.keluar?'\nPengeluaran dari laci: −'+rp(cl.keluar):''}\n\nModal awal: ${rp(cl.modal)}\nSeharusnya di laci: ${rp(cl.harus)}\nDihitung: ${rp(cl.fisik)}\nSelisih: ${rp(cl.selisih)}${cl.catatan?'\nCatatan: '+cl.catatan:''}`+(n===2&&s1?`\n\n*Total hari ini (Shift 1 + 2): ${rp((+s1.omzet||0)+(+cl.omzet||0))}*`:'');
+  if(cl){const wa=waTutup(cl);
     $('#cClosed').innerHTML=`<div class="closed"><h3>✓ Shift ${n} sudah ditutup</h3><div class="sumr"><span>Ditutup</span><b>${esc(jamOf(cl.waktu))} oleh ${esc(nameOf(cl.oleh))}</b></div><div class="sumr"><span>Seharusnya di laci</span><b>${rp(cl.harus)}</b></div><div class="sumr"><span>Dihitung</span><b>${rp(cl.fisik)}</b></div><div class="sumr"><span>Selisih</span><b class="${cl.selisih<0?'selisih minus':'selisih'}">${rp(cl.selisih)}</b></div>${cl.catatan?`<p class="note">Catatan: ${esc(cl.catatan)}</p>`:''}
       ${n===2&&cR.omzet!==cl.omzet?`<p class="warn">Ada transaksi setelah ditutup: total sekarang ${rp(cR.omzet)}, saat ditutup ${rp(cl.omzet)}.</p>`:''}
       ${n===1&&!s2?`<p class="note">Transaksi berikutnya otomatis masuk Shift 2.</p>`:''}
@@ -754,7 +769,7 @@ $('#cSimpan').onclick=async()=>{const err=$('#cErr');err.textContent='';if(!cR||
   const k=calcTutup(),c=S.cabang,d=S.cDate,n=S.cShift||1;
   if(n===1&&shiftDoc(c,d,2)){err.textContent='Shift 2 hari ini sudah ditutup.';return}
   const docu={cabang:c,tanggal:d,shift:n,jumlah:cR.n,omzet:cR.omzet,layanan:cR.layanan,produk:cR.produk,diskon:cR.diskon,metode:cR.met,modal:k.modal,keluar:cK,harus:k.harus,fisik:k.fisik,selisih:k.sel,catatan:$('#cCat').value.trim(),oleh:S.me,waktu:new Date().toISOString()};
-  try{await S.db.collection('tutup').doc(c+'_'+d+'_s'+n).set(docu);['#cModal','#cFisik','#cCat'].forEach(s=>$(s).value='');S.cModalSet='';if(n===1)S.cShift=2;toast(`Shift ${n} ditutup`)}catch(x){err.textContent='Gagal menyimpan tutup kasir. Periksa internet atau masa langganan.'}};
+  try{await S.db.collection('tutup').doc(c+'_'+d+'_s'+n).set(docu);['#cModal','#cFisik','#cCat'].forEach(s=>$(s).value='');S.cModalSet='';if(n===1)S.cShift=2;toast(`Shift ${n} ditutup`);if(!S.admin&&!S.dev)keluarOtomatis({...docu,id:c+'_'+d+'_s'+n})}catch(x){err.textContent='Gagal menyimpan tutup kasir. Periksa internet atau masa langganan.'}};
 
 /* ---------- pengeluaran ---------- */
 const KAT=['Galon / air minum','Minyak urut','Listrik / token','Kebersihan','Makan / konsumsi','Lainnya'];
@@ -981,7 +996,7 @@ $('#licF').onsubmit=async e=>{e.preventDefault();const[y,m,d]=$('#licDate').valu
 
 
 /* ---------- akun siap pakai (developer) ---------- */
-const AKUN_AWAL=[['owner','Owner Kula Sigar','admin','Semua',1],['admin','Admin Kula Sigar','admin','Semua',1],['kasir.barabai','Kasir Barabai','kasir','Barabai',1],['kasir.tanjung','Kasir Tanjung','kasir','Tanjung',0]];
+const AKUN_AWAL=[['owner','Owner Kula Sigar','admin','Semua',1],['admin','Admin Kula Sigar','admin','Semua',1],['kasir1.barabai','Kasir 1 Barabai (Shift 1)','kasir','Barabai',1],['kasir2.barabai','Kasir 2 Barabai (Shift 2)','kasir','Barabai',1],['kasir.barabai','Kasir Barabai','kasir','Barabai',0],['kasir.tanjung','Kasir Tanjung','kasir','Tanjung',0]];
 const genPass=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return 'kula'+String(1000+a[0]%9000)};
 function renderAA(){$('#aaList').innerHTML=AKUN_AWAL.map(([u,n,p,c,on],i)=>{const ada=S.users.some(x=>x.username===u);return `<label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);font-weight:600"><input type="checkbox" data-aa="${i}" ${on&&!ada?'checked':''} ${ada?'disabled':''} style="width:22px;min-height:22px"> <span>@${esc(u)} · ${p==='admin'?'Admin':'Kasir'} · ${esc(c==='Semua'?'Semua cabang':c)}${ada?' <span class="note">(sudah ada)</span>':''}</span></label>`}).join('')}
 $('#aaBtn').onclick=async e=>{const btn=e.target,err=$('#aaErr');err.textContent='';if(!S.dev){err.textContent='Hanya Developer.';return}

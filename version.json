@@ -1,5 +1,5 @@
 {
- "versi": "1.0.22",
+ "versi": "1.0.23",
  "tanggal": "2026-12-09",
- "catatan": "Booking: pilih terapis pakai tombol, ada tombol Terapis bebas (LK1–LK3, PR1–PR2). Terapis yang sedang dipijat/istirahat tidak bisa dipilih."
+ "catatan": "Menu Kasir: kotak Booking hari ini (atau info kosong), notifikasi booking baru & pengingat 15 menit sebelum tamu datang."
 }

@@ -132,6 +132,7 @@ main{max-width:1180px;margin:0 auto;padding:16px max(4vw,12px) 40px}
 .list .it span{color:var(--mut)}.list .it b{white-space:nowrap}
 </style>
 <section id="t-kasir" class="tab">
+  <div class="card kbk" id="kBk"><div class="hrow" style="margin:0 0 6px"><h2 style="margin:0">📅 Booking hari ini</h2><span class="note" id="kBkN"></span></div><div id="kBkList"><p class="empty">Memuat…</p></div></div>
   <div class="pos">
     <div>
       <div class="hrow" style="margin:0"><h2 style="margin:0">Pilih</h2><div class="chips" id="kJenis"><button class="chip" data-j="layanan" aria-pressed="true">Layanan</button><button class="chip" data-j="produk" aria-pressed="false">Produk</button></div></div>
@@ -280,6 +281,15 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 .tc[aria-pressed="true"]{border-color:var(--g);background:var(--gs);box-shadow:0 0 0 2px var(--g) inset}
 .tc:disabled{opacity:.45;cursor:not-allowed;background:#eee;filter:grayscale(1)}.tc:disabled span{color:#b00}
 .tbebas{width:100%;border:2px dashed var(--g);background:none;color:var(--g);font-weight:800;border-radius:12px;min-height:46px;margin:0 0 8px;cursor:pointer}
+.kbk{margin-bottom:14px}.kbk.ada{border:2px solid var(--amb,#c98a00)}
+.kbi{display:grid;grid-template-columns:58px minmax(0,1fr);gap:4px 10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}.kbi .chips{grid-column:2}.kbi .chips .btn{min-height:38px;padding:6px 16px}
+@media(min-width:700px){.kbi{grid-template-columns:62px minmax(0,1fr) auto;align-items:center}.kbi .chips{grid-column:auto}}
+.kbi .j{font-weight:800;font-size:18px}.kbi .j small{display:block;font-size:11px;font-weight:600;color:#667}
+.kbi .w{font-weight:700}.kbi .w span{display:block;font-weight:500;font-size:13px;color:#667}
+.kbi.seb{background:light-dark(#fff6e0,#33270a);border-radius:10px;padding:9px 8px}.kbi.lewat .j{color:var(--red)}
+.tag-seb{white-space:nowrap;display:inline-block;font-size:11px;font-weight:800;background:var(--amb,#c98a00);color:#fff;border-radius:999px;padding:1px 8px;margin-left:4px}
+.kbk-kosong{display:flex;gap:10px;align-items:center;padding:6px 0;color:#667}.kbk-kosong b{color:var(--ink)}
+nav button .bdg{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-weight:800;margin-left:5px;padding:0 5px}
 .dlbox{margin-bottom:16px;background:var(--gs);border-color:var(--g)}
 </style>
 <section id="t-keluar" class="tab" hidden>
@@ -431,7 +441,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.22";
+const VERSION="1.0.23";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -694,6 +704,29 @@ function renderToday(){const t=today(),l=S.trx.filter(x=>x.tanggal===t&&x.cabang
   $('#todayList').innerHTML=l.length?l.map(x=>`<div class="it"><div>${esc(x.jam)} · ${esc((x.items||[]).map(i=>i.nama).join(', '))}<br><span>${esc(x.terapisNama||'Tanpa terapis')} · ${esc(x.metode)} · ${esc(nameOf(x.kasirId))}${x.tamu?' · '+esc(x.tamu):''}</span></div><b>${rp(x.total)}<br><button class="lnk" data-nota="${esc(x.id)}" style="font-size:13px;min-height:30px;padding:2px 0">Struk</button></b></div>`).join(''):`<p class="empty">${S.ok.x?'Belum ada transaksi hari ini di cabang '+esc(S.cabang)+'.':'Memuat…'}</p>`}
 
 $('#todayList').onclick=e=>{const b=e.target.closest('[data-nota]');if(!b)return;const x=S.trx.find(t=>t.id===b.dataset.nota);if(x)showNota(x)};
+/* ---------- booking di menu Kasir + notifikasi ---------- */
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+function renderKBk(){const box=$('#kBkList');if(!box)return;const t=today();
+  const l=S.booking.filter(b=>b.tanggal===t&&b.cabang===S.cabang&&(b.status==='dipesan'||b.status==='datang')).sort((a,b)=>a.jam.localeCompare(b.jam));
+  const nm=nowMin();$('#kBk').classList.toggle('ada',l.length>0);
+  $('#kBkN').textContent=l.length?`${l.length} tamu menunggu dilayani`:'';
+  const tb=$('nav button[data-tab=booking]');if(tb){let g=tb.querySelector('.bdg');if(l.length){if(!g){g=document.createElement('span');g.className='bdg';tb.appendChild(g)}g.textContent=l.length}else if(g)g.remove()}
+  if(!S.ok.b){box.innerHTML='<p class="empty">Memuat…</p>';return}
+  if(!l.length){box.innerHTML=`<div class="kbk-kosong"><span style="font-size:26px">🙌</span><div><b>Belum ada booking hari ini.</b><br>Cabang ${esc(S.cabang)} kosong, semua tamu yang datang langsung dilayani di kasir.</div></div>`;return}
+  box.innerHTML=l.map(b=>{const m=toMin(b.jam),sel=m-nm,seb=sel>=0&&sel<=30,lewat=sel<0&&b.status==='dipesan';
+    return`<div class="kbi ${seb?'seb':''} ${lewat?'lewat':''}"><div class="j">${esc(b.jam)}<small>${esc(b.durasi)} mnt</small></div><div class="w">${esc(b.nama)}${seb?`<span class="tag-seb" style="display:inline-block;color:#fff">${sel===0?'sekarang':sel+' mnt lagi'}</span>`:''}${lewat?'<span class="tag-seb" style="display:inline-block;color:#fff;background:var(--red)">terlambat</span>':''}<span>${esc(b.layananNama)} · ${esc(b.terapisNama||'Terapis bebas')} · ${b.status==='datang'?'sudah datang':'belum datang'}</span></div>
+      <div class="chips" style="flex-wrap:nowrap">${b.status==='dipesan'?`<button class="btn" data-kb="datang" data-id="${esc(b.id)}">Datang</button>`:''}<button class="btn pri" data-kb="bayar" data-id="${esc(b.id)}">Bayar</button></div></div>`}).join('')}
+$('#kBkList').onclick=async e=>{const b=e.target.closest('[data-kb]');if(!b)return;const fake=document.createElement('button');fake.dataset.a=b.dataset.kb;fake.dataset.id=b.dataset.id;$('#bList').appendChild(fake);fake.click();fake.remove();if(b.dataset.kb==='bayar')setTimeout(()=>{window.scrollTo(0,0)},50)};
+let bkKnown=null,bkIngat={};
+function bunyi(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.frequency.setValueAtTime(1175,a.currentTime+.15);o.stop(a.currentTime+.35)}catch(e){}}
+function notifBooking(){const t=today(),cur=S.booking.filter(b=>b.cabang===S.cabang);
+  if(bkKnown===null){bkKnown=new Set(cur.map(b=>b.id));return}
+  const baru=cur.filter(b=>!bkKnown.has(b.id)&&b.kasirId!==S.me);cur.forEach(b=>bkKnown.add(b.id));
+  baru.forEach(b=>{toast(`🔔 Booking baru: ${b.nama} · ${b.tanggal===t?'hari ini':tglID(b.tanggal)} jam ${b.jam}`);bunyi()})}
+function pengingat(){const t=today(),nm=nowMin();renderKBk();
+  S.booking.filter(b=>b.tanggal===t&&b.cabang===S.cabang&&b.status==='dipesan').forEach(b=>{const sel=toMin(b.jam)-nm;
+    if(sel<=15&&sel>=0&&!bkIngat[b.id]){bkIngat[b.id]=1;toast(`⏰ ${b.nama} booking jam ${b.jam} (${sel} menit lagi) · ${b.terapisNama||'terapis bebas'}`);bunyi()}})}
+setInterval(pengingat,60000);
 /* ---------- booking ---------- */
 const JEDA=20;/* menit istirahat terapis setelah selesai memijat */
 const fmtMin=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -1107,7 +1140,7 @@ async function seedTerBooking(){const ada=n=>S.terapis.some(t=>String(t.nama).tr
 function autoSeed(){if(!S.tbSeeded&&S.admin&&S.ok.t){S.tbSeeded=1;seedTerBooking()}if(S.autoSeeded||!S.admin||!S.ok.l||!S.ok.t)return;const real=['joko','m. noor','ijay','eka','rahmi'];
   const contoh=S.terapis.some(t=>/^\s*terapis\s*\d+\s*$/i.test(t.nama)),adaAsli=S.terapis.some(t=>real.includes(String(t.nama).trim().toLowerCase()));
   if(contoh||!adaAsli||!S.layanan.length){S.autoSeeded=1;$('#seedBtn').click()}}
-function renderAll(){renderGrid();fillTer($('#kTer'),S.cabang);renderCart();renderToday();renderBook();if(!$('#bForm').hidden)fillBForm();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-keluar').hidden)renderKeluar();if(!$('#t-laporan').hidden)renderLap();renderAtur()}
+function renderAll(){renderKBk();renderGrid();fillTer($('#kTer'),S.cabang);renderCart();renderToday();renderBook();if(!$('#bForm').hidden)fillBForm();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-keluar').hidden)renderKeluar();if(!$('#t-laporan').hidden)renderLap();renderAtur()}
 
 /* ---------- data online ---------- */
 function start(){
@@ -1122,7 +1155,7 @@ function start(){
   S.unsub.push(onSnapshot(doc(fs,'sistem','lisensi'),s=>{S.lic=s.exists()?s.data():null;S.ok.s=1;renderLic();if(!$('#t-dev').hidden)renderDev()},()=>{S.ok.s=1;renderLic()}));
   const t=today();
   sub(DB.collection('transaksi').where('tanggal','>=',subFrom()),'trx','x',()=>{S.keluar=S.trx.filter(isOut);S.trx=S.trx.filter(x=>!isOut(x));S.range={};if(!$('#t-keluar').hidden)renderKeluar();renderToday();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-laporan').hidden)renderLap()});
-  sub(DB.collection('booking').where('tanggal','>=',addDays(t,-7)),'booking','b',renderBook);
+  sub(DB.collection('booking').where('tanggal','>=',addDays(t,-7)),'booking','b',()=>{renderBook();notifBooking();renderKBk()});
   sub(DB.collection('tutup').where('tanggal','>=',addDays(t,-70)),'tutup','c',()=>{calc();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-laporan').hidden)renderLap()});
 }
 </script>

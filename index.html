@@ -344,7 +344,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.7";
+const VERSION="1.0.8";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -700,9 +700,12 @@ $('#seedBtn').onclick=async()=>{const L=[['Urut Singkal / Full Body 60 menit',60
     const ada=n=>S.terapis.some(t=>String(t.nama).trim().toLowerCase()===n.toLowerCase());
     const sisa=T.filter(n=>!ada(n));let nG=0;
     const contoh=S.terapis.filter(t=>/^\s*terapis\s*\d+\s*$/i.test(t.nama)).sort((a,b)=>parseInt(a.nama.replace(/\D/g,''))-parseInt(b.nama.replace(/\D/g,'')));
-    for(const t of contoh){const nama=sisa.shift();if(nama){await updateDoc(doc(fs,'terapis',t.id),{nama,cabang:'Barabai',aktif:true});nG++}else{await updateDoc(doc(fs,'terapis',t.id),{aktif:false})}}
+    for(const t of contoh){const nama=sisa.shift();if(nama){await updateDoc(doc(fs,'terapis',t.id),{nama,cabang:'Barabai',aktif:true,urut:T.indexOf(nama)+1});nG++}else{await updateDoc(doc(fs,'terapis',t.id),{aktif:false})}}
     for(const nama of sisa){await setDoc(doc(fs,'terapis','TB'+(T.indexOf(nama)+1)),{nama,cabang:'Barabai',aktif:true,urut:T.indexOf(nama)+1});nT++}
     toast(`Selesai: ${nL} layanan, ${nG} terapis contoh diganti, ${nT} terapis ditambahkan`)}catch(x){toast('Gagal mengisi data awal')}};
+function autoSeed(){if(S.autoSeeded||!S.admin||!S.ok.l||!S.ok.t)return;const real=['joko','m. noor','ijay','eka','rahmi'];
+  const contoh=S.terapis.some(t=>/^\s*terapis\s*\d+\s*$/i.test(t.nama)),adaAsli=S.terapis.some(t=>real.includes(String(t.nama).trim().toLowerCase()));
+  if(contoh||!adaAsli||!S.layanan.length){S.autoSeeded=1;$('#seedBtn').click()}}
 function renderAll(){renderGrid();fillTer($('#kTer'),S.cabang);renderCart();renderToday();renderBook();if(!$('#bForm').hidden)fillBForm();if(!$('#t-tutup').hidden)renderTutup();if(!$('#t-laporan').hidden)renderLap();renderAtur()}
 
 /* ---------- data online ---------- */
@@ -711,9 +714,9 @@ function start(){
   const docs=s=>s.docs.map(d=>({id:d.id,...d.data()}));
   const sub=(q,key,flag,after)=>S.unsub.push(q.onSnapshot(s=>{S[key]=docs(s);S.ok[flag]=1;after()},()=>setSt('Gangguan sambungan',false)));
   const byName=(a,b)=>(a.urut||99)-(b.urut||99)||String(a.nama).localeCompare(String(b.nama));
-  sub(DB.collection('layanan'),'layanan','l',()=>{S.layanan.sort(byName);renderGrid();renderAtur();if(!$('#bForm').hidden)fillBForm()});
+  sub(DB.collection('layanan'),'layanan','l',()=>{S.layanan.sort(byName);renderGrid();renderAtur();if(!$('#bForm').hidden)fillBForm();autoSeed()});
   sub(DB.collection('produk'),'produk','p',()=>{S.produk.sort(byName);renderGrid();renderAtur()});
-  sub(DB.collection('terapis'),'terapis','t',()=>{S.terapis.sort(byName);fillTer($('#kTer'),S.cabang);renderAtur();if(!$('#bForm').hidden)fillBForm()});
+  sub(DB.collection('terapis'),'terapis','t',()=>{S.terapis.sort(byName);fillTer($('#kTer'),S.cabang);renderAtur();if(!$('#bForm').hidden)fillBForm();autoSeed()});
   sub(DB.collection('users'),'users','u',()=>{const me=S.users.find(u=>u.id===S.me);if(me&&!S.dev){if(me.aktif===false){signOut(auth);return}S.meDoc=me;const was=S.admin;S.admin=me.peran==='admin';if(was!==S.admin||S.lockCab!==(me.cabang&&me.cabang!=='Semua'&&!S.admin?me.cabang:''))applyRole()}renderToday();if(!$('#t-akun').hidden)renderAkun()});
   S.unsub.push(onSnapshot(doc(fs,'sistem','lisensi'),s=>{S.lic=s.exists()?s.data():null;S.ok.s=1;renderLic();if(!$('#t-dev').hidden)renderDev()},()=>{S.ok.s=1;renderLic()}));
   const t=today();

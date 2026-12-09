@@ -182,8 +182,7 @@ main{max-width:1180px;margin:0 auto;padding:16px max(4vw,12px) 40px}
     <div style="grid-column:1/-1"><div class="note" style="margin:0 0 6px">Terapis <span id="bTerPick" style="font-weight:800;color:var(--g)"></span></div>
       <select id="bTer" hidden aria-hidden="true" tabindex="-1"></select>
       <div class="tchips" id="bTerA"></div>
-      <button type="button" class="tbebas" id="bBebasBtn" aria-expanded="false">Terapis bebas (LK / PR) ▾</button>
-      <div class="tchips" id="bTerB" hidden></div>
+      <div class="tchips" id="bTerB"></div>
       <p class="note" style="margin:4px 0 0">Tombol abu-abu = terapis masih memijat / istirahat di jam itu.</p></div>
     <p class="note" id="bSlot" style="grid-column:1/-1;margin:0"></p>
     <label style="grid-column:1/-1">Catatan<input id="bCat" placeholder="Misal: tekanan pijat sedang" autocomplete="off"></label>
@@ -441,7 +440,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.23";
+const VERSION="1.0.24";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -526,12 +525,14 @@ function renderLic(){const b=$('#licBar');if(!S.ok.s){b.hidden=true;return}
 const aktif=a=>a.filter(x=>x.aktif!==false);
 const JK_AWAL={'joko':'L','m. noor':'L','ijay':'L','eka':'P','rahmi':'P'};
 const jkOf=t=>t.jk||JK_AWAL[String(t.nama||'').trim().toLowerCase()]||'L';
-const terCab=c=>S.terapis.filter(t=>t.aktif!==false&&t.cabang===c).sort((a,b)=>(jkOf(a)>jkOf(b)?1:jkOf(a)<jkOf(b)?-1:0)||(+a.urut||99)-(+b.urut||99)||String(a.nama).localeCompare(String(b.nama)));
+const TER_BOOKING=[['LK1','L'],['LK2','L'],['LK3','L'],['PR1','P'],['PR2','P']];
+/* LK1–PR2 selalu tersedia untuk booking; kalau belum ada di database, dibuat otomatis saat booking disimpan */
+const terVirt=c=>TER_BOOKING.filter(([n])=>!S.terapis.some(t=>t.cabang===c&&String(t.nama).trim().toUpperCase()===n)).map(([nama,jk],i)=>({id:'TBK'+nama+(c==='Barabai'?'':'_'+c),nama,jk,khusus:'booking',cabang:c,urut:10+TER_BOOKING.findIndex(x=>x[0]===nama),virt:true}));
+const terCab=c=>S.terapis.filter(t=>t.aktif!==false&&t.cabang===c).concat(terVirt(c)).sort((a,b)=>(jkOf(a)>jkOf(b)?1:jkOf(a)<jkOf(b)?-1:0)||(+a.urut||99)-(+b.urut||99)||String(a.nama).localeCompare(String(b.nama)));
 /* kode terapis: LK1, LK2, … (laki-laki) dan PR1, PR2, … (perempuan), urut per cabang */
 const kodeTer=()=>'';const labelTer=t=>t?t.nama:'';
 const khususBk=t=>t.khusus==='booking';
 /* terapis tambahan khusus booking */
-const TER_BOOKING=[['LK1','L'],['LK2','L'],['LK3','L'],['PR1','P'],['PR2','P']];
 const fillTer=(sel,c,keep,bebas)=>{const v=keep??sel.value,l=terCab(c).filter(t=>bebas||!khususBk(t)||t.id===v),grp=(jk,lbl)=>{const g=l.filter(t=>jkOf(t)===jk);return g.length?`<optgroup label="${lbl}">`+g.map(t=>`<option value="${esc(t.id)}">${esc(labelTer(t))}</option>`).join('')+'</optgroup>':''};
   sel.innerHTML=(bebas?'<option value="">Bebas (terapis mana saja)</option><option value="*L">Bebas, terapis cowok (LK)</option><option value="*P">Bebas, terapis cewek (PR)</option>':'<option value="">— pilih terapis —</option>')+grp('L','Terapis cowok (LK)')+grp('P','Terapis cewek (PR)');
   sel.value=l.some(t=>t.id===v)||(bebas&&/^\*[LP]$/.test(v))?v:''};
@@ -747,8 +748,7 @@ function renderTerChips(){const A=$('#bTerA');if(!A)return;const l=S.layanan.fin
   A.innerHTML=ts.filter(t=>!khususBk(t)).map(chip).join('')||'<p class="empty">Belum ada terapis.</p>';
   $('#bTerB').innerHTML=ts.filter(khususBk).map(chip).join('');
   const pilih=ts.find(t=>t.id===v);$('#bTerPick').textContent=pilih?'· dipilih: '+pilih.nama:'· belum dipilih';
-  if(pilih&&khususBk(pilih)){$('#bTerB').hidden=false;$('#bBebasBtn').setAttribute('aria-expanded','true')}}
-$('#bBebasBtn').onclick=()=>{const B=$('#bTerB');B.hidden=!B.hidden;$('#bBebasBtn').setAttribute('aria-expanded',String(!B.hidden));$('#bBebasBtn').textContent=B.hidden?'Terapis bebas (LK / PR) ▾':'Terapis bebas (LK / PR) ▴'};
+}
 ['#bTerA','#bTerB'].forEach(x=>$(x).onclick=e=>{const b=e.target.closest('[data-ter]');if(!b||b.disabled)return;const sel=$('#bTer');sel.value=sel.value===b.dataset.ter?'':b.dataset.ter;cekSlot();renderTerChips()});
 function renderBoard(){const el=$('#bBoard');if(!el)return;const ts=terCab(S.cabang);
   if(!ts.length){el.innerHTML='<p class="empty">Belum ada terapis di cabang ini.</p>';return}
@@ -772,7 +772,8 @@ $('#bForm').onsubmit=async e=>{e.preventDefault();const err=$('#bErr');err.textC
   if(/^\*[LP]$/.test(terId)){pref=terId[1];const kand=terCab(S.cabang).filter(t=>jkOf(t)===pref);const bebas=kand.find(t=>!bentrok(t.id,tgl,st,dur));
     if(!bebas){const nx=kand.map(t=>[t,jamKosong(t.id,tgl,st,dur)]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1])[0];err.textContent=`Semua terapis ${pref==='P'?'cewek':'cowok'} sedang ada booking/istirahat jam ${jam}.`+(nx?` Paling cepat jam ${fmtMin(nx[1])} (${labelTer(nx[0])}).`:'');return}
     terId=bebas.id;info=` · dipilihkan ${labelTer(bebas)}`}
-  const ter=S.terapis.find(t=>t.id===terId);
+  const ter=terCab(S.cabang).find(t=>t.id===terId);
+  if(ter&&ter.virt){try{await setDoc(doc(fs,'terapis',ter.id),{nama:ter.nama,cabang:ter.cabang,jk:ter.jk,khusus:'booking',aktif:true,urut:ter.urut})}catch(x){}}
   if(terId){const b=bentrok(terId,tgl,st,dur);
     if(b){const nx=jamKosong(terId,tgl,st,dur);err.textContent=`${labelTer(ter)} ada booking ${b.jam}–${fmtMin(toMin(b.jam)+(+b.durasi||60))} (${b.nama}) + istirahat ${JEDA} menit.`+(nx!=null?` Bisa mulai jam ${fmtMin(nx)}.`:' Pilih terapis lain.');return}}
   const d={cabang:S.cabang,tanggal:tgl,jam,nama:$('#bNama').value.trim(),hp:$('#bHp').value.trim(),layananId:l.id,layananNama:l.nama,harga:+l.harga||0,durasi:dur,terapisId:terId,terapisNama:ter?ter.nama:'',terapisKode:ter?kodeTer(ter):'',pref,catatan:$('#bCat').value.trim(),status:'dipesan',dibuat:new Date().toISOString(),kasirId:S.me};

@@ -1,5 +1,5 @@
 {
- "versi": "1.0.23",
+ "versi": "1.0.24",
  "tanggal": "2026-12-09",
- "catatan": "Menu Kasir: kotak Booking hari ini (atau info kosong), notifikasi booking baru & pengingat 15 menit sebelum tamu datang."
+ "catatan": "Booking: tombol LK1, LK2, LK3, PR1, PR2 langsung tampil di bawah nama terapis (tanpa tulisan Terapis bebas)."
 }

@@ -216,9 +216,12 @@ main{max-width:1180px;margin:0 auto;padding:16px max(4vw,12px) 40px}
 </section>
 
 <style>
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi.bersih{background:#0b6f5c;border-color:#0b6f5c;color:#fff}.kpi.bersih span{color:#d6f1e4}
+#rBagi .bh-n{font-weight:700}
+@media(max-width:600px){#rBagi thead{display:none}#rBagi tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}#rBagi td{border:0;padding:2px 0;text-align:left}#rBagi td.bh-n{grid-column:1/-1;font-size:16px}#rBagi td.bh-r{grid-column:1/-1;color:var(--mut);font-size:13px}#rBagi td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);font-weight:600}}
 .kpi span{font-size:13px;color:var(--mut);font-weight:600}.kpi b{display:block;font-size:clamp(20px,3.4vw,28px);white-space:nowrap}
 .kpi.main{background:#0b0f0d;color:#fff;border-color:#0b0f0d}.kpi.main span{color:#8fd8b3}.kpi.main b{color:#3fd18d}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
@@ -344,7 +347,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.8";
+const VERSION="1.0.9";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -591,11 +594,11 @@ async function renderLap(){
   const[a,b]=range();if(b<a){$('#rInfo').textContent='Bulan ini belum dimulai.';return}
   $('#rInfo').textContent=`${tglID(a)} – ${tglID(b)} · ${S.rCab}`;
   const all=await trxRange(a,b),l=all.filter(x=>S.rCab==='Semua cabang'||x.cabang===S.rCab);const R=ringkas(l);
-  $('#rKpi').innerHTML=`<div class="kpi main"><span>Total uang masuk</span><b>${rp(R.omzet)}</b></div><div class="kpi"><span>Transaksi</span><b>${R.n}</b></div><div class="kpi"><span>Layanan / Produk</span><b>${rp(R.layanan)}</b><span>${rp(R.produk)} produk</span></div><div class="kpi"><span>Total diskon</span><b>${rp(R.diskon)}</b></div>`;
+  $('#rKpi').innerHTML=`<div class="kpi main"><span>Total uang masuk</span><b>${rp(R.omzet)}</b></div><div class="kpi bersih"><span>Bersih setelah bagi hasil</span><b id="kBersih">-</b><span id="kBersihN"></span></div><div class="kpi"><span id="kBagiL">Bagian terapis</span><b id="kBagi">-</b></div><div class="kpi"><span>Transaksi</span><b>${R.n}</b></div><div class="kpi"><span>Layanan / Produk</span><b>${rp(R.layanan)}</b><span>${rp(R.produk)} produk</span></div><div class="kpi"><span>Total diskon</span><b>${rp(R.diskon)}</b></div>`;
   const cabs=S.rCab==='Semua cabang'?['Barabai','Tanjung']:[S.rCab];
   const days=[];for(let d=a;d<=b;d=addDays(d,1))days.push(d);
   const rows=days.map(d=>{const s=l.filter(x=>x.tanggal===d),r=ringkas(s),cls=cabs.map(c=>closedDoc(c,d)).filter(Boolean);return{d,n:r.n,omzet:r.omzet,tunai:r.met.Tunai,non:r.omzet-r.met.Tunai,tutup:cls.length+'/'+cabs.length,sel:cls.reduce((q,x)=>q+(+x.selisih||0),0),closedAll:cls.length===cabs.length}}).reverse();
-  LAP={l,rows};
+  LAP={l,rows,R};
   $('#rDayTbl').innerHTML=`<thead><tr><th>Tanggal</th><th class="n">Transaksi</th><th class="n">Tunai</th><th class="n">Non-tunai</th><th class="n">Total</th><th>Tutup kasir</th><th class="n">Selisih kas</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(pDate(r.d).toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short'}))}</td><td class="n">${r.n}</td><td class="n">${rp(r.tunai)}</td><td class="n">${rp(r.non)}</td><td class="n"><b>${rp(r.omzet)}</b></td><td class="${r.closedAll?'ok':'no'}">${r.closedAll?'✓ ':''}${esc(r.tutup)}</td><td class="n">${rp(r.sel)}</td></tr>`).join('')+`<tr><td><b>Total</b></td><td class="n"><b>${R.n}</b></td><td class="n"><b>${rp(R.met.Tunai)}</b></td><td class="n"><b>${rp(R.omzet-R.met.Tunai)}</b></td><td class="n"><b>${rp(R.omzet)}</b></td><td></td><td class="n"><b>${rp(rows.reduce((q,r)=>q+r.sel,0))}</b></td></tr></tbody>`;
   $('#rMet').innerHTML=bars(METODE.map(m=>[m,R.met[m]]).filter(r=>r[1]>0),r=>rp(r[1]));
   $('#rCabBars').innerHTML=bars(group(l,x=>x.cabang,x=>+x.total||0).sort((p,q)=>q[1]-p[1]),r=>`${rp(r[1])} · ${r[2]}×`);
@@ -618,8 +621,10 @@ function renderBagi(){const l=LAP.l||[],pct=parseFloat(String($('#bhPct').value)
   l.forEach(x=>{if(!x.terapisNama)return;const o=m.get(x.terapisNama)||{nama:x.terapisNama,tamu:0,nilai:0,rinci:{}};o.tamu++;(x.items||[]).forEach(i=>{if((i.jenis||'layanan')!=='layanan')return;const q=+i.qty||1;o.nilai+=(+i.harga||0)*q;const k=shortNm(i.nama);o.rinci[k]=(o.rinci[k]||0)+q});m.set(o.nama,o)});
   BAGI=[...m.values()].sort((a,b)=>b.nilai-a.nilai||a.nama.localeCompare(b.nama)).map(o=>({...o,rin:Object.entries(o.rinci).map(([k,q])=>k+' ×'+q).join(', '),bagian:Math.round(o.nilai*pct/100)}));
   const tot=BAGI.reduce((a,o)=>({tamu:a.tamu+o.tamu,nilai:a.nilai+o.nilai,bagian:a.bagian+o.bagian}),{tamu:0,nilai:0,bagian:0});
-  $('#rBagi').innerHTML=`<thead><tr><th>Terapis</th><th class="n">Tamu</th><th>Rincian layanan</th><th class="n">Total layanan</th>${pct?`<th class="n">Bagian terapis (${pct}%)</th>`:''}</tr></thead><tbody>`+
-   (BAGI.length?BAGI.map(o=>`<tr><td><b>${esc(o.nama)}</b></td><td class="n">${o.tamu}</td><td>${esc(o.rin||'-')}</td><td class="n">${rp(o.nilai)}</td>${pct?`<td class="n"><b>${rp(o.bagian)}</b></td>`:''}</tr>`).join('')+`<tr><td><b>Total</b></td><td class="n"><b>${tot.tamu}</b></td><td></td><td class="n"><b>${rp(tot.nilai)}</b></td>${pct?`<td class="n"><b>${rp(tot.bagian)}</b></td>`:''}</tr>`:`<tr><td colspan="5" class="empty">Belum ada terapis. Tambahkan di tab Atur.</td></tr>`)+'</tbody>'}
+  const om=+(LAP.R&&LAP.R.omzet)||l.reduce((a,x)=>a+(+x.total||0),0);
+  if($('#kBersih')){$('#kBagiL').textContent=pct?`Bagian terapis (${pct}%)`:'Bagian terapis';$('#kBagi').textContent=pct?rp(tot.bagian):'-';$('#kBersih').textContent=pct?rp(om-tot.bagian):rp(om);$('#kBersihN').textContent=pct?'uang masuk − bagian terapis':'isi % di Bagi hasil terapis'}
+  $('#rBagi').innerHTML=`<thead><tr><th>Terapis</th><th class="n" style="display:none">Tamu</th><th>Rincian layanan</th><th class="n">Total layanan</th>${pct?`<th class="n">Bagian terapis (${pct}%)</th>`:''}</tr></thead><tbody>`+
+   (BAGI.length?BAGI.map(o=>`<tr><td class="bh-n">${esc(o.nama)} <span class="note" style="font-weight:500">· ${o.tamu} tamu</span></td><td class="n" data-l="Tamu" style="display:none">${o.tamu}</td><td class="bh-r">${esc(o.rin||'Belum ada tamu')}</td><td class="n" data-l="Total layanan">${rp(o.nilai)}</td>${pct?`<td class="n" data-l="Bagian terapis (${pct}%)"><b>${rp(o.bagian)}</b></td>`:''}</tr>`).join('')+`<tr><td class="bh-n">Total · ${tot.tamu} tamu</td><td style="display:none"></td><td class="bh-r"></td><td class="n" data-l="Total layanan"><b>${rp(tot.nilai)}</b></td>${pct?`<td class="n" data-l="Bagian terapis (${pct}%)"><b>${rp(tot.bagian)}</b></td>`:''}</tr>`:`<tr><td colspan="5" class="empty">Belum ada terapis. Tambahkan di tab Atur.</td></tr>`)+'</tbody>'}
 const csv=rows=>'﻿'+rows.map(r=>r.map(v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
 function unduh(name,rows){const url=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 const fname=k=>{const[a,b]=range();return `KulaSigar ${k} ${S.rCab.replace(' cabang','')} ${a} sd ${b}.csv`};

@@ -243,6 +243,11 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 .kchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;min-height:40px;cursor:pointer}
 .kchips button[aria-pressed="true"]{background:var(--g);color:#fff;border-color:var(--g)}
 .kpi.keluar b{color:var(--red)}
+.hero{background:linear-gradient(135deg,#0b6f5c,#13a37f);color:#fff;border-radius:20px;padding:22px 18px;margin-bottom:16px;text-align:center;box-shadow:0 6px 18px rgba(11,111,92,.25)}
+.hero .hl{display:block;font-size:15px;font-weight:800;letter-spacing:2px;color:#d6f1e4}
+.hero b{display:block;font-size:clamp(38px,11vw,60px);line-height:1.1;margin:6px 0;white-space:nowrap}
+.hero b.min{color:#ffd2cc}
+.hero .hs{display:block;font-size:13px;color:#d6f1e4}
 .dlbox{margin-bottom:16px;background:var(--gs);border-color:var(--g)}
 </style>
 <section id="t-keluar" class="tab" hidden>
@@ -265,6 +270,7 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 <section id="t-laporan" class="tab" hidden>
   <div class="hrow"><div class="chips" id="rPer"></div><div class="chips"><input type="month" id="rMon" aria-label="Bulan" style="width:auto" hidden><select id="rCab" style="width:auto" aria-label="Cabang laporan"><option>Semua cabang</option><option>Barabai</option><option>Tanjung</option></select></div></div>
   <p class="note" id="rInfo"></p>
+  <div class="hero" id="rHero"><span class="hl">UANG BERSIH</span><b id="hBersih">-</b><span class="hs" id="hRumus"></span></div>
   <div class="card dlbox"><button class="btn pri big" id="dlAll">⬇ Unduh laporan lengkap (Excel)</button><p class="note" style="margin:6px 0 0">Satu file, 5 halaman rapi: Ringkasan · Per Hari · Terapis · Pengeluaran · Transaksi. Buka pakai WPS / Excel / Google Sheets.</p></div>
   <div class="kpis" id="rKpi"></div>
   <div class="card" style="margin-bottom:16px"><div class="hrow"><h3 style="margin:0">Rekap per hari & status tutup kasir</h3></div><div class="scroll"><table id="rDayTbl"></table></div></div>
@@ -375,7 +381,7 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.11";
+const VERSION="1.0.12";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
@@ -693,7 +699,9 @@ function renderBagi(){const l=LAP.l||[],pct=parseFloat(String($('#bhPct').value)
   BAGI=[...m.values()].sort((a,b)=>b.nilai-a.nilai||a.nama.localeCompare(b.nama)).map(o=>({...o,rin:Object.entries(o.rinci).map(([k,q])=>k+' ×'+q).join(', '),bagian:Math.round(o.nilai*pct/100)}));
   const tot=BAGI.reduce((a,o)=>({tamu:a.tamu+o.tamu,nilai:a.nilai+o.nilai,bagian:a.bagian+o.bagian}),{tamu:0,nilai:0,bagian:0});
   const om=+(LAP.R&&LAP.R.omzet)||l.reduce((a,x)=>a+(+x.total||0),0);
-  if($('#kBersih')){$('#kBagiL').textContent=pct?`Bagian terapis (${pct}%)`:'Bagian terapis';$('#kBagi').textContent=pct?rp(tot.bagian):'-';const kt=+LAP.KT||0;$('#kBersih').textContent=rp(om-(pct?tot.bagian:0)-kt);$('#kBersihN').textContent=(pct?'uang masuk − bagian terapis':'isi % di Bagi hasil terapis')+(kt?' − pengeluaran':'')}
+  if($('#kBersih')){$('#kBagiL').textContent=pct?`Bagian terapis (${pct}%)`:'Bagian terapis';$('#kBagi').textContent=pct?rp(tot.bagian):'-';const kt=+LAP.KT||0,bs=om-(pct?tot.bagian:0)-kt;$('#kBersih').textContent=rp(bs);
+    $('#hBersih').textContent=(bs<0?'−':'')+rp(Math.abs(bs));$('#hBersih').className=bs<0?'min':'';
+    $('#hRumus').innerHTML=`Uang masuk ${rp(om)} − terapis ${pct?rp(tot.bagian):'(isi % dulu)'} − pengeluaran ${rp(kt)}<br>${esc($('#rInfo').textContent)}`;$('#kBersihN').textContent=(pct?'uang masuk − bagian terapis':'isi % di Bagi hasil terapis')+(kt?' − pengeluaran':'')}
   $('#rBagi').innerHTML=`<thead><tr><th>Terapis</th><th class="n" style="display:none">Tamu</th><th>Rincian layanan</th><th class="n">Total layanan</th>${pct?`<th class="n">Bagian terapis (${pct}%)</th>`:''}</tr></thead><tbody>`+
    (BAGI.length?BAGI.map(o=>`<tr><td class="bh-n">${esc(o.nama)} <span class="note" style="font-weight:500">· ${o.tamu} tamu</span></td><td class="n" data-l="Tamu" style="display:none">${o.tamu}</td><td class="bh-r">${esc(o.rin||'Belum ada tamu')}</td><td class="n" data-l="Total layanan">${rp(o.nilai)}</td>${pct?`<td class="n" data-l="Bagian terapis (${pct}%)"><b>${rp(o.bagian)}</b></td>`:''}</tr>`).join('')+`<tr><td class="bh-n">Total · ${tot.tamu} tamu</td><td style="display:none"></td><td class="bh-r"></td><td class="n" data-l="Total layanan"><b>${rp(tot.nilai)}</b></td>${pct?`<td class="n" data-l="Bagian terapis (${pct}%)"><b>${rp(tot.bagian)}</b></td>`:''}</tr>`:`<tr><td colspan="5" class="empty">Belum ada terapis. Tambahkan di tab Atur.</td></tr>`)+'</tbody>'}
 const csv=rows=>'﻿'+rows.map(r=>r.map(v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n');
@@ -720,11 +728,11 @@ function sheetXml(sh){const col=i=>String.fromCharCode(65+i);
   const fz=sh.freeze?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`:'';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${fz}<cols>${sh.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData>${sh.merge&&sh.merge.length?`<mergeCells count="${sh.merge.length}">${sh.merge.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`}
 const XSTYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;#,##0;\\-&quot;Rp&quot;#,##0;&quot;Rp&quot;0"/></numFmts>
-<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FF0B6F5C"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font></fonts>
+<fonts count="7"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FF0B6F5C"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font><font><b/><sz val="30"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0B6F5C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDF2E7"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFC9D6CF"/></left><right style="thin"><color rgb="FFC9D6CF"/></right><top style="thin"><color rgb="FFC9D6CF"/></top><bottom style="thin"><color rgb="FFC9D6CF"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/><xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>
+<cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/><xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="5" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="6" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 function xlsxBlob(sheets){const W='http://schemas.openxmlformats.org/';
   const files=[['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${W}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
@@ -743,6 +751,7 @@ function buatLaporanExcel(){
   const head=judul=>[[XT(judul,3)],[XT(`Periode: ${tglID(a)} s/d ${tglID(b)}`,0)],[XT(`Cabang: ${cab}`,0)],[]];
   // 1 Ringkasan
   const r1=head('Laporan Rumah Pijat KULA SIGAR');
+  const hRow=r1.length;r1.push([XT('UANG BERSIH',11),XT('',11)]);r1.push([XR(bersih,10),XR(0,10)]);r1.push([XT(`Uang masuk − bagian terapis − pengeluaran`,11),XT('',11)]);r1.push([]);
   r1.push(H(['Keterangan','Jumlah']));
   r1.push([XT('Total uang masuk',4),XR(R.omzet,5)]);
   METODE.forEach(m=>r1.push([XT('   • dibayar '+m),XR(R.met[m])]));
@@ -778,7 +787,7 @@ function buatLaporanExcel(){
   [...l].sort((p,q)=>String(p.waktu).localeCompare(String(q.waktu))).forEach((x,i)=>r5.push([XN(i+1),XT(tglAngka(x.tanggal)),XT(x.jam||''),XT(x.cabang),XT((x.items||[]).map(it=>it.nama+((+it.qty||1)>1?' ×'+it.qty:'')).join(', '),7),XT(x.terapisNama||'-'),XT(nameOf(x.kasirId)),XT(x.tamu||'-'),XT(x.metode||''),XR(x.diskon),XR(x.total)]));
   r5.push([XT('TOTAL',9),...Array(8).fill(0).map(()=>XT('',9)),XR(R.diskon,5),XR(R.omzet,5)]);
   return xlsxBlob([
-    {name:'Ringkasan',cols:[44,20],rows:r1},
+    {name:'Ringkasan',cols:[44,22],rows:r1,merge:[`A${hRow+1}:B${hRow+1}`,`A${hRow+2}:B${hRow+2}`,`A${hRow+3}:B${hRow+3}`],tall:{[hRow]:26,[hRow+1]:54,[hRow+2]:22}},
     {name:'Per Hari',cols:[20,11,14,18,17,14,22,13],rows:r2,freeze:5},
     {name:'Terapis',cols:[18,11,46,18,20],rows:r3,freeze:5},
     {name:'Pengeluaran',cols:[12,8,11,20,30,20,18,14],rows:r4,freeze:5},

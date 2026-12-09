@@ -1,5 +1,5 @@
 {
- "versi": "1.0.11",
+ "versi": "1.0.12",
  "tanggal": "2026-12-09",
- "catatan": "Laporan: cukup 1 tombol unduh, hasilnya file Excel rapi (Ringkasan, Per Hari, Terapis, Pengeluaran, Transaksi)."
+ "catatan": "Laporan: kotak besar UANG BERSIH di atas (di aplikasi dan di file Excel)."
 }

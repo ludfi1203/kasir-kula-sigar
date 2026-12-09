@@ -1,5 +1,5 @@
 {
- "versi": "1.0.15",
+ "versi": "1.0.16",
  "tanggal": "2026-12-09",
- "catatan": "Tutup kasir per shift: Shift 1 (serah terima) dan Shift 2 (akhir hari), uang tiap kasir terpisah."
+ "catatan": "Cetak struk ke printer thermal Bluetooth (langsung atau lewat aplikasi RawBT), bisa cetak otomatis & cetak ulang."
 }

@@ -248,6 +248,7 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
 .hero b{display:block;font-size:clamp(38px,11vw,60px);line-height:1.1;margin:6px 0;white-space:nowrap}
 .hero b.min{color:#ffd2cc}
 .hero .hs{display:block;font-size:13px;color:#d6f1e4}
+.rst{border-color:#e8b4ad}.rst h3{color:#c0392b}.ck{display:flex;gap:8px;align-items:center;font-weight:600}.ck input{width:20px;height:20px}
 .dlbox{margin-bottom:16px;background:var(--gs);border-color:var(--g)}
 </style>
 <section id="t-keluar" class="tab" hidden>
@@ -352,6 +353,18 @@ td .del{border:1px solid var(--line);background:none;border-radius:8px;min-heigh
     <div class="card"><h3>Akun siap pakai</h3><p class="note">Buat akun awal sekali pencet. Password dibuat otomatis, simpan atau kirim ke klien setelah jadi.</p>
       <div id="aaList" style="display:grid;gap:6px;margin:8px 0"></div>
       <button class="btn pri" id="aaBtn">Buat akun yang dicentang</button><p class="err" id="aaErr"></p><div id="aaHasil"></div></div>
+    <div class="card rst"><h3>Reset data (hapus data percobaan)</h3>
+      <p class="note">Hapus data yang dicentang supaya laporan kembali 0. Daftar harga, terapis, akun, dan langganan <b>tidak</b> ikut terhapus. Data yang sudah dihapus tidak bisa dikembalikan.</p>
+      <div style="display:grid;gap:6px;margin:8px 0">
+        <label class="ck"><input type="checkbox" data-rs="jual" checked> Transaksi penjualan</label>
+        <label class="ck"><input type="checkbox" data-rs="keluar" checked> Pengeluaran</label>
+        <label class="ck"><input type="checkbox" data-rs="tutup" checked> Riwayat tutup kasir</label>
+        <label class="ck"><input type="checkbox" data-rs="booking"> Booking</label>
+      </div>
+      <label>Cabang<select id="rsCab"><option>Semua cabang</option><option>Barabai</option><option>Tanjung</option></select></label>
+      <label style="margin-top:8px"><span>Ketik <b>RESET</b> untuk memastikan</span><input id="rsKonf" autocomplete="off" autocapitalize="characters" placeholder="RESET"></label>
+      <button class="btn big" id="rsBtn" style="margin-top:10px;background:#c0392b;color:#fff;border-color:#c0392b">Hapus data yang dicentang</button>
+      <p class="err" id="rsErr"></p><p class="note" id="rsHasil"></p></div>
     <div class="card"><h3>Data awal Kula Sigar</h3><p class="note">Isi daftar harga dari menu Kula Sigar (kalau masih kosong) dan nama terapis cabang Barabai: Joko, M. Noor, Ijay, Eka, Rahmi. Terapis contoh (Terapis 1, 2, …) otomatis diganti nama asli, tidak dobel.</p><button class="btn" id="seedBtn">Isi daftar harga & nama terapis</button></div>
   </div>
 </section>
@@ -381,12 +394,13 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUser
 import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,deleteField,Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {FIREBASE_CONFIG,DEV_EMAIL,USER_DOMAIN} from "./config.js";
 
-const VERSION="1.0.12";
+const VERSION="1.0.13";
 const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app);
 const fixDel=d=>{const o={};for(const k in d)o[k]=(d[k]&&d[k].__delete__)?deleteField():d[k];return o};
 const DB={collection:name=>({
   doc:id=>({set:d=>setDoc(doc(fs,name,id),d),update:d=>updateDoc(doc(fs,name,id),fixDel(d)),delete:()=>deleteDoc(doc(fs,name,id))}),
   where:(f,op,v)=>({onSnapshot:(cb,er)=>onSnapshot(query(collection(fs,name),where(f,op,v)),cb,er),get:()=>getDocs(query(collection(fs,name),where(f,op,v)))}),
+  get:()=>getDocs(collection(fs,name)),
   onSnapshot:(cb,er)=>onSnapshot(collection(fs,name),cb,er)})};
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -861,6 +875,22 @@ $('#aaBtn').onclick=async e=>{const btn=e.target,err=$('#aaErr');err.textContent
     (ok.length?`<div class="chips" style="margin-top:10px"><button class="btn" id="aaCopy">Salin semua</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(teks)}" target="_blank" rel="noopener">Kirim lewat WA</a></div>`:'');
   if(ok.length)$('#aaCopy').onclick=async()=>{try{await navigator.clipboard.writeText(teks.replace(/\*/g,''));toast('Disalin')}catch(x){toast('Gagal menyalin')}};
   renderAA()};
+
+$('#rsBtn').onclick=async()=>{const err=$('#rsErr'),out=$('#rsHasil');err.textContent='';out.textContent='';
+  if(!S.dev||!S.db){err.textContent='Hanya developer.';return}
+  const pil=$$('[data-rs]').filter(c=>c.checked).map(c=>c.dataset.rs);if(!pil.length){err.textContent='Centang dulu data yang mau dihapus.';return}
+  if($('#rsKonf').value.trim().toUpperCase()!=='RESET'){err.textContent='Ketik RESET dulu di kotak konfirmasi.';return}
+  const cab=$('#rsCab').value,okCab=x=>cab==='Semua cabang'||x.cabang===cab;
+  const btn=$('#rsBtn');btn.disabled=true;btn.textContent='Menghapus…';const n={jual:0,keluar:0,tutup:0,booking:0};
+  try{
+    const del=async(col,filt,key)=>{const sn=await S.db.collection(col).get();for(const d of sn.docs){const x=d.data();if(!okCab(x)||!filt(x))continue;await S.db.collection(col).doc(d.id).delete();n[key]++}};
+    if(pil.includes('jual')||pil.includes('keluar')){const sn=await S.db.collection('transaksi').get();for(const d of sn.docs){const x=d.data();if(!okCab(x))continue;const k=x.jenis==='keluar'?'keluar':'jual';if(!pil.includes(k))continue;await S.db.collection('transaksi').doc(d.id).delete();n[k]++}}
+    if(pil.includes('tutup'))await del('tutup',()=>true,'tutup');
+    if(pil.includes('booking'))await del('booking',()=>true,'booking');
+    S.range={};$('#rsKonf').value='';
+    out.textContent=`Selesai (${cab}): ${n.jual} transaksi, ${n.keluar} pengeluaran, ${n.tutup} tutup kasir, ${n.booking} booking dihapus. Laporan sekarang mulai dari 0.`;toast('Data berhasil direset');
+  }catch(x){err.textContent='Sebagian gagal dihapus. Periksa internet lalu coba lagi.'}
+  btn.disabled=false;btn.textContent='Hapus data yang dicentang'};
 $('#seedBtn').onclick=async()=>{const L=[['Urut Singkal / Full Body 60 menit',60,90000],['Urut Singkal / Full Body 90 menit',90,120000],['Urut Singkal / Full Body 120 menit',120,150000],['Urut Refleksi',60,80000]];
   const T=['Joko','M. Noor','Ijay','Eka','Rahmi'];let nL=0,nT=0;
   try{if(!S.layanan.length)for(const[i,[nama,durasi,harga]]of L.entries()){await setDoc(doc(fs,'layanan','L'+(i+1)),{nama,durasi,harga,aktif:true,urut:i+1});nL++}
